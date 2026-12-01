@@ -39,6 +39,20 @@ Installing requires HTTPS, which every host below provides.
 
 The app is one Node process that serves the API and the built client. **It needs a persistent disk**, because the SQLite file is the database. Hosts or free tiers without a persistent disk will wipe all groups on every restart or redeploy.
 
+### Railway (recommended)
+
+`railway.json` sets up the Docker build, the `/api/health` check and restart-on-failure.
+
+1. At railway.com, sign in with GitHub and choose the Hobby plan.
+2. **New Project**, then **Deploy from GitHub repo**, then pick this repo. Every push to `main` redeploys.
+3. Open the service, then **Add Volume** with mount path **`/data`**. This is required: without it, every restart wipes all groups.
+4. **Settings**, **Networking**, then **Generate Domain** to get a free HTTPS URL. Installing to the home screen needs HTTPS.
+5. Optional: set a usage limit under the workspace's billing settings.
+
+Railway sets `PORT` itself. You don't need any other variables.
+
+### Other hosts
+
 - **Docker:** `docker build -t quest-board .`, then `docker run -p 3001:3001 -v quest-data:/data quest-board`. The database lives at `/data/quest-board.db`.
 - **Render:** create a Web Service from this repo using the Docker runtime. Attach a Disk mounted at `/data`; this needs a paid instance.
 - **Fly.io:** `fly launch` (it detects the Dockerfile). Create a volume and mount it at `/data`.

@@ -46,10 +46,14 @@ export default function GroupShell() {
             <span className="small gyear">{ctx.group.tripYear}</span>
             {ctx.group.isSample && <Badge tone="rust">Sample</Badge>}
           </Link>
-          <TabNav groupId={groupId} className="tabs-top" />
           <MeMenu />
         </div>
       </header>
+      <div className="tabstrip">
+        <div className="tabstrip-inner">
+          <TabNav groupId={groupId} className="tabs-top" />
+        </div>
+      </div>
       <Outlet context={{ board: board.data, reload: board.reload, loading: board.loading }} />
       <TabNav groupId={groupId} className="tabs-bottom" />
     </GroupContext.Provider>

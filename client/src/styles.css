@@ -480,3 +480,26 @@ article.flash { animation: flash 1.6s ease-out; }
 .cards > *, .stage-cards > * { min-width: 0; }
 .poll-list li { min-width: 0; }
 .poll-date { overflow-wrap: anywhere; }
+
+/* ---------- Real tab strip (desktop/tablet) ---------- */
+.topbar { border-bottom: none; }
+.topbar .me-menu { margin-left: auto; }
+.tabstrip { background: var(--forest-2); border-bottom: 3px solid var(--rust); }
+.tabstrip-inner { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+.tabs-top { display: flex; gap: 4px; margin: 0; }
+.tabs-top .tab {
+  position: relative; color: #dfe7df; background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .12); border-bottom: none;
+  border-radius: 10px 10px 0 0; padding: 10px 18px 11px; min-height: 46px; font-size: 1rem;
+}
+.tabs-top .tab-icon { display: inline-block; width: 18px; height: 18px; opacity: .85; }
+.tabs-top .tab:hover { background: rgba(255, 255, 255, .14); color: #fff; }
+.tabs-top .tab.active {
+  background: var(--parchment); color: var(--forest-2); border-color: var(--parchment);
+  margin-bottom: -3px; padding-bottom: 14px; z-index: 1;
+}
+.tabs-top .tab.active .tab-icon { opacity: 1; color: var(--rust); }
+@media (max-width: 680px) {
+  .tabstrip { display: none; }
+  .topbar { border-bottom: 3px solid var(--rust); }
+}

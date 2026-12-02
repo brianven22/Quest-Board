@@ -403,3 +403,80 @@ article.flash { animation: flash 1.6s ease-out; }
 .topbar .invite-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .tab-page .board-section { margin-bottom: 32px; }
 .tab-page .board-section > h2 { margin-bottom: 12px; }
+
+/* ---------- Desktop layouts (phones keep the single column) ---------- */
+.needs-sub { font-family: var(--font-body); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 18px 0 8px; }
+.stage-head { margin-bottom: 12px; }
+.stage-head h2 { margin-bottom: 2px; }
+.ranked { color: var(--forest); font-weight: 600; }
+.vote-rows { display: grid; gap: 12px; }
+.poll-text { display: grid; gap: 1px; }
+.poll-list li { flex-wrap: nowrap; }
+.poll-opt { flex: 1 1 auto; min-width: 0; }
+.poll-remove { width: 32px; height: 32px; font-size: 1.2rem; line-height: 1; color: var(--ink-2); flex: none; }
+.poll-remove:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+
+.topbar .group-title { flex: 0 1 auto; max-width: 320px; }
+.topbar .tabs-top { margin-left: auto; }
+
+@media (min-width: 900px) {
+  /* For you: to-dos left, coming up + activity right */
+  .foryou-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
+  .foryou-side { position: sticky; top: 16px; }
+  .foryou-side .coming-up { grid-template-columns: 1fr; }
+  .foryou-main .need-title { font-size: 1.05rem; }
+
+  /* Votes: one wide row per vote */
+  .vote-rows .round-card {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; row-gap: 6px; align-items: center;
+    padding: 16px 20px;
+  }
+  .vote-rows .round-card > .card-head,
+  .vote-rows .round-card > .meta,
+  .vote-rows .round-card > .winner-line { grid-column: 1; }
+  .vote-rows .round-card > .card-foot {
+    grid-column: 2; grid-row: 1 / span 3; border-top: none; padding-top: 0; margin: 0;
+    flex-direction: column; align-items: flex-end; gap: 10px;
+  }
+  .vote-rows .round-card .card-head { justify-content: flex-start; gap: 12px; }
+  .vote-rows .round-card .card-title { font-size: 1.25rem; }
+
+  /* Money: totals + add form left (sticky), list right */
+  .money-page { max-width: 1040px; }
+  .expense-panel { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 28px; align-items: start; padding: 22px; }
+  .expense-panel .exp-side { position: sticky; top: 16px; }
+  .expense-panel .exp-side .section-head { flex-direction: column; align-items: stretch; }
+  .expense-panel .exp-side .section-head .btn { width: 100%; }
+  .expense-panel .totals { margin-bottom: 0; }
+  .expense-panel .exp-side .expense-form { margin-top: 14px; }
+  .expense-panel .expense { padding: 10px 0; }
+  .expense-panel .expense-amt { font-family: var(--font-display); font-size: 1.1rem; }
+
+  /* Plans: a little more room per card so date polls stay on one line */
+  .stage .cards, .someday .cards { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+}
+
+@media (min-width: 681px) and (max-width: 1100px) {
+  .topbar .group-title { max-width: 200px; }
+  .tab { padding: 8px 9px; }
+}
+
+/* Plans board: stages as columns on wide screens */
+.stage.is-empty { display: none; }
+.stage-empty { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 14px; text-align: center; }
+@media (min-width: 1100px) {
+  .stage-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; margin-bottom: 12px; }
+  .stage-board .stage { margin-bottom: 0; background: rgba(239, 229, 207, .55); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-height: 160px; }
+  .stage-board .stage.is-empty { display: block; }
+  .stage-board .stage-head { border-top: 4px solid var(--forest); margin: -14px -14px 12px; padding: 12px 14px 0; border-radius: 14px 14px 0 0; }
+  .stage-board .stage-proposed .stage-head { border-top-color: var(--rust); }
+  .stage-board .stage-unscheduled .stage-head { border-top-color: var(--line-strong); }
+  .stage-board .stage-head h2 { font-size: 1.2rem; }
+  .stage-board .stage-cards { grid-template-columns: 1fr; }
+}
+@media (min-width: 900px) {
+  .vote-rows .round-card > .card-foot { flex-direction: row; align-items: center; gap: 14px; }
+}
+.cards > *, .stage-cards > * { min-width: 0; }
+.poll-list li { min-width: 0; }
+.poll-date { overflow-wrap: anywhere; }

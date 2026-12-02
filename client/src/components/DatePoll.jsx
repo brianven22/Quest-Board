@@ -59,17 +59,19 @@ export default function DatePoll({ quest, onChanged }) {
           <li key={o.id} className={quest.confirmed?.optionId === o.id ? 'is-confirmed' : ''}>
             <label className="poll-opt">
               <input type="checkbox" checked={picks.has(o.id)} disabled={pending || confirmed} onChange={() => toggle(o.id)} />
-              <span className="poll-date">{fmtRange(o.start, o.end)}</span>
+              <span className="poll-text">
+                <span className="poll-date">{fmtRange(o.start, o.end)}</span>
+                <span className="poll-count">{plural(o.count, 'person', 'people')} can make it</span>
+              </span>
             </label>
-            <span className="poll-count">{plural(o.count, 'person', 'people')} can make it</span>
             {isOrganizer && !confirmed && (
               <button type="button" className="btn btn-secondary btn-sm" disabled={pending} onClick={() => confirm(o)}>
                 Confirm<span className="sr-only"> {fmtRange(o.start, o.end)}</span>
               </button>
             )}
             {canRemove && !confirmed && (
-              <button type="button" className="btn-link small" disabled={pending} onClick={() => remove(o)}>
-                Remove<span className="sr-only"> {fmtRange(o.start, o.end)}</span>
+              <button type="button" className="icon-btn poll-remove" disabled={pending} onClick={() => remove(o)} aria-label={`Remove ${fmtRange(o.start, o.end)}`} title="Remove this date">
+                <span aria-hidden="true">×</span>
               </button>
             )}
           </li>

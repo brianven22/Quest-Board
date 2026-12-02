@@ -8,6 +8,7 @@ import { Pin, Calendar, MapPin } from './icons.jsx';
 
 export function RoundCard({ round }) {
   const { groupId } = useGroup();
+  const needsRank = round.status === 'open' && round.pitchCount > 0 && !round.iVoted;
   return (
     <article className="card round-card" aria-labelledby={`r-${round.id}`}>
       <header className="card-head">
@@ -30,8 +31,14 @@ export function RoundCard({ round }) {
         <ReactionMenu targetType="round" targetId={round.id} summary={round.reactions} label={round.title} />
         <div className="card-actions">
           {round.myDraftCount > 0 && <span className="muted small">{plural(round.myDraftCount, 'draft')} (only you)</span>}
-          <span className="small">{round.iVoted ? 'You ranked' : round.status === 'open' && round.pitchCount > 0 ? <strong>Not ranked yet</strong> : null}</span>
-          <Link className="btn btn-secondary btn-sm" to={`/g/${groupId}/rounds/${round.id}`}>{round.status === 'open' ? 'Pitch & rank' : 'View results'}<span className="sr-only">: {round.title}</span></Link>
+          {round.iVoted && <span className="small ranked">✓ You ranked</span>}
+          <Link
+            className={`btn btn-sm ${needsRank ? 'btn-primary' : 'btn-secondary'}`}
+            to={`/g/${groupId}/rounds/${round.id}`}
+          >
+            {needsRank ? 'Rank now' : round.status === 'open' ? (round.pitchCount ? 'Open' : 'Pitch an idea') : 'View results'}
+            <span className="sr-only">: {round.title}</span>
+          </Link>
         </div>
       </footer>
     </article>

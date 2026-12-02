@@ -43,11 +43,11 @@ export function VotesPage() {
         <Link className="btn btn-primary" to={`/g/${groupId}/rounds/new`}>Start a vote</Link>
       </TabHead>
       {board.rounds.length === 0 && <Empty title="No votes yet">Start one for a big trip, a weekend plan, or Friday dinner.</Empty>}
-      {open.length > 0 && <div className="cards">{open.map((r) => <RoundCard key={r.id} round={r} />)}</div>}
+      {open.length > 0 && <div className="vote-rows">{open.map((r) => <RoundCard key={r.id} round={r} />)}</div>}
       {closed.length > 0 && (
         <details className="closed-rounds" open={open.length === 0}>
           <summary>Closed votes ({closed.length})</summary>
-          <div className="cards">{closed.map((r) => <RoundCard key={r.id} round={r} />)}</div>
+          <div className="vote-rows">{closed.map((r) => <RoundCard key={r.id} round={r} />)}</div>
         </details>
       )}
     </main>
@@ -60,6 +60,12 @@ const FILTERS = [
   ['proposed', 'Picking dates'],
   ['unscheduled', 'No date yet'],
   ['someday', 'Someday'],
+];
+
+const STAGES = [
+  ['confirmed', 'Confirmed', 'Date set. RSVP so everyone knows who’s coming.'],
+  ['proposed', 'Picking dates', 'Tick every date you could make. Only totals are shown.'],
+  ['unscheduled', 'No date yet', 'Suggest a date to get these moving.'],
 ];
 
 export function PlansPage() {
@@ -94,16 +100,39 @@ export function PlansPage() {
         ))}
       </div>
 
-      {filter !== 'someday' && (
+      {filter === 'all' && plans.length === 0 && (
+        <Empty title="No plans yet">Add one, or turn a winning pitch into a plan.</Empty>
+      )}
+      {filter === 'all' && plans.length > 0 && (
+        <div className="stage-board">
+          {STAGES.map(([state, title, sub]) => {
+            const list = plans.filter((q) => q.state === state);
+            return (
+              <section key={state} aria-labelledby={`stage-${state}`} className={`board-section stage stage-${state} ${list.length ? '' : 'is-empty'}`}>
+                <div className="stage-head">
+                  <h2 id={`stage-${state}`}>{title} <span className="muted">({list.length})</span></h2>
+                  <p className="section-sub">{sub}</p>
+                </div>
+                {list.length
+                  ? <div className="cards stage-cards">{list.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} />)}</div>
+                  : <p className="stage-empty muted small">Nothing here right now.</p>}
+              </section>
+            );
+          })}
+        </div>
+      )}
+      {filter !== 'all' && filter !== 'someday' && (
         shownPlans.length
           ? <div className="cards">{shownPlans.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} />)}</div>
-          : <Empty title={filter === 'all' ? 'No plans yet' : 'Nothing here'}>{filter === 'all' ? 'Add one, or turn a winning pitch into a plan.' : 'Try another filter.'}</Empty>
+          : <Empty title="Nothing here">Try another filter.</Empty>
       )}
 
       {showSomeday && (
         <section aria-labelledby="someday-h" className="board-section someday">
-          <h2 id="someday-h">Someday</h2>
-          <p className="section-sub">Ideas you’d like to do eventually. No dates needed.</p>
+          <div className="stage-head">
+            <h2 id="someday-h">Someday <span className="muted">({someday.length})</span></h2>
+            <p className="section-sub">Ideas you’d like to do eventually. No dates needed.</p>
+          </div>
           {someday.length
             ? <div className="cards">{someday.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} />)}</div>
             : <Empty title="No someday ideas yet">Jot down things you’d love to do one day.</Empty>}
@@ -116,7 +145,7 @@ export function PlansPage() {
 export function MoneyPage() {
   const { board, reload } = useOutletContext();
   return (
-    <main id="main" tabIndex={-1} className="page tab-page narrow-tab">
+    <main id="main" tabIndex={-1} className="page tab-page money-page">
       <TabHead title="Money" sub="Shared costs, recorded by hand. Nothing is charged, split or settled automatically." />
       <ExpensePanel expenses={board.expenses} subtotals={board.expenseSubtotals} onChanged={reload} />
     </main>

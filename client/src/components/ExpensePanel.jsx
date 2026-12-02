@@ -71,7 +71,8 @@ export default function ExpensePanel({ expenses, subtotals, onChanged }) {
   };
 
   return (
-    <section className="card panel" aria-labelledby="exp-h">
+    <section className="card panel expense-panel" aria-labelledby="exp-h">
+      <div className="exp-side">
       <div className="section-head">
         <h2 id="exp-h" className="h-sm">Shared expenses</h2>
         {!adding && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setAdding(true); setEditingId(null); }}>Add expense</button>}
@@ -84,6 +85,8 @@ export default function ExpensePanel({ expenses, subtotals, onChanged }) {
         {subtotals.length > 1 && <p className="muted small">Shown per currency. Nothing is converted.</p>}
       </div>
       {adding && <ExpenseForm onCancel={() => setAdding(false)} onSaved={async () => { setAdding(false); await onChanged(); }} />}
+      </div>
+      <div className="exp-list">
       {expenses.length ? (
         <ul className="expenses">
           {expenses.map((e) => (
@@ -111,7 +114,8 @@ export default function ExpensePanel({ expenses, subtotals, onChanged }) {
             </li>
           ))}
         </ul>
-      ) : !adding && <Empty title="No expenses yet">Record shared costs here. Nothing is charged or split automatically.</Empty>}
+      ) : <Empty title="No expenses yet">Record shared costs here. Nothing is charged or split automatically.</Empty>}
+      </div>
     </section>
   );
 }

@@ -3,7 +3,8 @@ import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import Home from './pages/Home.jsx';
 import JoinPage from './pages/JoinPage.jsx';
 import GroupShell from './pages/GroupShell.jsx';
-import Board from './pages/Board.jsx';
+import ForYou from './pages/ForYou.jsx';
+import { VotesPage, PlansPage, MoneyPage, MembersPage } from './pages/TabPages.jsx';
 import CalendarPage from './pages/CalendarPage.jsx';
 import RoundPage from './pages/RoundPage.jsx';
 import PitchPage from './pages/PitchPage.jsx';
@@ -31,7 +32,11 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/join/:code" element={<JoinPage />} />
         <Route path="/g/:groupId" element={<GroupShell />}>
-          <Route index element={<Board />} />
+          <Route index element={<ForYou />} />
+          <Route path="votes" element={<VotesPage />} />
+          <Route path="plans" element={<PlansPage />} />
+          <Route path="money" element={<MoneyPage />} />
+          <Route path="members" element={<MembersPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="rounds/new" element={<RoundForm />} />
           <Route path="rounds/:roundId" element={<RoundPage />} />

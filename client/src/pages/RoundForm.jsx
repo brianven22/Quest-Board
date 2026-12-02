@@ -42,15 +42,15 @@ export default function RoundForm() {
       : { ...f, deadline: f.deadline || null };
     const out = await run(
       () => (roundId ? api.patch(`/groups/${groupId}/rounds/${roundId}`, body) : api.post(`/groups/${groupId}/rounds`, body, { key: key.current })),
-      { success: roundId ? 'Round updated.' : 'Round opened. Time to pitch!', onError: (x) => { setErrors(x.fields); setMsg(x.message); } },
+      { success: roundId ? 'Vote updated.' : 'Vote started. Time to pitch!', onError: (x) => { setErrors(x.fields); setMsg(x.message); } },
     );
     if (out) { reloadBoard(); nav(`/g/${groupId}/rounds/${roundId || out.id}`); }
   };
 
   return (
     <main id="main" tabIndex={-1} className="page narrow">
-      <p><Link to={roundId ? `/g/${groupId}/rounds/${roundId}` : `/g/${groupId}`}>← Back</Link></p>
-      <h1>{roundId ? 'Edit round' : 'Open a pitch round'}</h1>
+      <p><Link to={roundId ? `/g/${groupId}/rounds/${roundId}` : `/g/${groupId}/votes`}>← Back</Link></p>
+      <h1>{roundId ? 'Edit vote' : 'Start a vote'}</h1>
       <form className="card panel form" onSubmit={submit} noValidate>
         <ErrorSummary message={msg} fields={errors} labels={LABELS} />
         <Field label="Title" required value={f.title} onChange={set('title')} error={errors.title} maxLength={120} placeholder="Next summer’s big trip" />
@@ -84,8 +84,8 @@ export default function RoundForm() {
 
         <Field label="Suggested deadline" type="date" hint="Informational only. Voting stays open until an organizer closes it." value={f.deadline} onChange={set('deadline')} error={errors.deadline} />
         <div className="actions">
-          <AsyncButton type="submit" pending={pending}>{roundId ? 'Save round' : 'Open round'}</AsyncButton>
-          <Link className="btn btn-ghost" to={roundId ? `/g/${groupId}/rounds/${roundId}` : `/g/${groupId}`}>Cancel</Link>
+          <AsyncButton type="submit" pending={pending}>{roundId ? 'Save vote' : 'Start vote'}</AsyncButton>
+          <Link className="btn btn-ghost" to={roundId ? `/g/${groupId}/rounds/${roundId}` : `/g/${groupId}/votes`}>Cancel</Link>
         </div>
       </form>
     </main>

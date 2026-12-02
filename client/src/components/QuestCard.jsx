@@ -12,7 +12,7 @@ import { CostSummary } from './PitchBits.jsx';
 export const STATE_LABEL = { confirmed: 'Confirmed', proposed: 'Proposed', unscheduled: 'Unscheduled' };
 const STATE_TONE = { confirmed: 'green', proposed: 'rust', unscheduled: 'neutral' };
 
-/** The one card used on the board AND in the calendar, so RSVP/poll behavior is identical. */
+/** The one card used on the Plans tab AND in the calendar, so RSVP/poll behavior is identical. */
 export default function QuestCard({ quest, onChanged, headingLevel = 3 }) {
   const { groupId, isOrganizer, me } = useGroup();
   const [run, pending] = useAction();
@@ -22,7 +22,7 @@ export default function QuestCard({ quest, onChanged, headingLevel = 3 }) {
   const pin = () => run(async () => {
     await api.put(`/groups/${groupId}/main-quest`, { questId: quest.isMainQuest ? null : quest.id });
     await onChanged?.();
-  }, { success: quest.isMainQuest ? 'Main Quest unpinned.' : `"${quest.title}" is now the Main Quest.` });
+  }, { success: quest.isMainQuest ? 'Big Trip unpinned.' : `"${quest.title}" is now the Big Trip.` });
 
   const unconfirm = () => run(async () => {
     await api.put(`${base}/confirm`, { optionId: null });
@@ -31,7 +31,7 @@ export default function QuestCard({ quest, onChanged, headingLevel = 3 }) {
 
   const remove = () => {
     if (!window.confirm(`Delete "${quest.title}"? This removes its RSVPs and comments.`)) return;
-    run(async () => { await api.del(base); await onChanged?.(); }, { success: 'Quest deleted.' });
+    run(async () => { await api.del(base); await onChanged?.(); }, { success: 'Deleted.' });
   };
 
   const canDelete = isOrganizer || quest.author.id === me.id;
@@ -42,8 +42,8 @@ export default function QuestCard({ quest, onChanged, headingLevel = 3 }) {
       <header className="card-head">
         <H id={`q-${quest.id}`} className="card-title">{quest.title}</H>
         <div className="badges">
-          {quest.isMainQuest && <Badge tone="gold"><Pin /> Main Quest</Badge>}
-          {quest.kind === 'side' ? <Badge tone={STATE_TONE[quest.state]}>{STATE_LABEL[quest.state]}</Badge> : <Badge tone="neutral">Quest Log</Badge>}
+          {quest.isMainQuest && <Badge tone="gold"><Pin /> The Big Trip</Badge>}
+          {quest.kind === 'side' ? <Badge tone={STATE_TONE[quest.state]}>{STATE_LABEL[quest.state]}</Badge> : <Badge tone="neutral">Someday</Badge>}
         </div>
       </header>
 
@@ -65,7 +65,7 @@ export default function QuestCard({ quest, onChanged, headingLevel = 3 }) {
         </details>
       )}
       {quest.sourceRoundId && (
-        <p className="small"><Link to={`/g/${groupId}/rounds/${quest.sourceRoundId}`}>From a pitch round</Link></p>
+        <p className="small"><Link to={`/g/${groupId}/rounds/${quest.sourceRoundId}`}>Won a vote · see the pitches</Link></p>
       )}
 
       {quest.kind === 'side' && !quest.confirmed && <DatePoll quest={quest} onChanged={onChanged} />}
@@ -92,7 +92,7 @@ export default function QuestCard({ quest, onChanged, headingLevel = 3 }) {
           <Link className="btn-link small" to={`/g/${groupId}/quests/${quest.id}/edit`}>Edit<span className="sr-only"> {quest.title}</span></Link>
           {isOrganizer && quest.kind === 'side' && (
             <button type="button" className="btn-link small" disabled={pending} onClick={pin}>
-              {quest.isMainQuest ? 'Unpin' : 'Pin as Main Quest'}<span className="sr-only"> {quest.title}</span>
+              {quest.isMainQuest ? 'Unpin Big Trip' : 'Make it the Big Trip'}<span className="sr-only"> {quest.title}</span>
             </button>
           )}
           {isOrganizer && quest.confirmed && (

@@ -10,7 +10,7 @@ export function roundRoutes(db) {
 
   const loadRound = (req) => {
     const round = db.get('SELECT * FROM rounds WHERE id = ? AND group_id = ?', req.params.roundId, req.group.id);
-    if (!round) throw new HttpError(404, 'That pitch round could not be found.');
+    if (!round) throw new HttpError(404, 'That vote could not be found.');
     return round;
   };
   const loadPitch = (req, round) => {
@@ -50,7 +50,7 @@ export function roundRoutes(db) {
     db.tx(() => {
       db.run(`INSERT INTO rounds (id, group_id, title, description, pitch_type, limit_mode, status, deadline, author_id, created_at, updated_at)
         VALUES (?,?,?,?,?,?, 'open', ?,?,?,?)`, id, req.group.id, body.title, body.description, body.pitchType, body.limitMode, body.deadline, req.me.id, t, t);
-      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} opened a pitch round: "${body.title}".`);
+      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} started a vote: "${body.title}".`);
     });
     res.status(201).json({ id });
   });
@@ -61,7 +61,7 @@ export function roundRoutes(db) {
 
   r.patch('/rounds/:roundId', (req, res) => {
     const round = loadRound(req);
-    if (!isAuthorOrOrganizer(req, round.author_id)) throw new HttpError(403, 'Only the round creator or an organizer can edit this round.');
+    if (!isAuthorOrOrganizer(req, round.author_id)) throw new HttpError(403, 'Only the vote’s creator or an organizer can edit it.');
     const body = parse(schemas.roundEdit, req.body);
     db.run('UPDATE rounds SET title = ?, description = ?, deadline = ?, updated_at = ? WHERE id = ?', body.title, body.description, body.deadline, now(), round.id);
     res.json({ ok: true });
@@ -69,12 +69,12 @@ export function roundRoutes(db) {
 
   r.delete('/rounds/:roundId', (req, res) => {
     const round = loadRound(req);
-    if (!isAuthorOrOrganizer(req, round.author_id)) throw new HttpError(403, 'Only the round creator or an organizer can delete this round.');
+    if (!isAuthorOrOrganizer(req, round.author_id)) throw new HttpError(403, 'Only the vote’s creator or an organizer can delete it.');
     db.tx(() => {
       for (const p of db.all('SELECT id FROM pitches WHERE round_id = ?', round.id)) deleteTargetSocial('pitch', p.id);
       deleteTargetSocial('round', round.id);
       db.run('DELETE FROM rounds WHERE id = ?', round.id);
-      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} deleted the pitch round "${round.title}".`);
+      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} deleted the vote "${round.title}".`);
     });
     res.json({ ok: true });
   });
@@ -94,10 +94,10 @@ export function roundRoutes(db) {
     requireOrganizer(req, 'choose the winning pitch');
     const round = loadRound(req);
     const { pitchId } = parse(schemas.winner, req.body);
-    if (round.quest_id && pitchId !== round.winner_pitch_id) throw new HttpError(409, 'The winner already became a Side Quest, so it cannot be changed.');
+    if (round.quest_id && pitchId !== round.winner_pitch_id) throw new HttpError(409, 'The winner already became a plan, so it cannot be changed.');
     if (pitchId) {
       const p = db.get("SELECT * FROM pitches WHERE id = ? AND round_id = ? AND status = 'published'", pitchId, round.id);
-      if (!p) throw new HttpError(404, 'Only a published pitch in this round can be chosen.');
+      if (!p) throw new HttpError(404, 'Only a published pitch in this vote can be chosen.');
       logActivity(db, req.group.id, req.me.id, `${req.me.display_name} chose "${p.title}" as the winner of "${round.title}".`);
     }
     db.run('UPDATE rounds SET winner_pitch_id = ?, updated_at = ? WHERE id = ?', pitchId, now(), round.id);
@@ -106,10 +106,10 @@ export function roundRoutes(db) {
 
   /** Manual conversion of the chosen winner into a Side Quest. Dates stay Proposed. */
   r.post('/rounds/:roundId/make-quest', (req, res) => {
-    requireOrganizer(req, 'turn the winner into a Side Quest');
+    requireOrganizer(req, 'turn the winner into a plan');
     const round = loadRound(req);
     if (!round.winner_pitch_id) throw new HttpError(409, 'Choose a winning pitch first.');
-    if (round.quest_id) throw new HttpError(409, 'This round already became a Side Quest.');
+    if (round.quest_id) throw new HttpError(409, 'This vote’s winner is already a plan.');
     const p = db.get('SELECT * FROM pitches WHERE id = ?', round.winner_pitch_id);
     const d = JSON.parse(p.details_json);
     const location = d.destination || d.place || '';
@@ -125,7 +125,7 @@ export function roundRoutes(db) {
         db.run('INSERT INTO date_options (id, quest_id, start_date, end_date) VALUES (?,?,?,?)', newId(), qid, start, end);
       }
       db.run('UPDATE rounds SET quest_id = ?, updated_at = ? WHERE id = ?', qid, t, round.id);
-      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} turned "${p.title}" into a Side Quest.`);
+      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} turned "${p.title}" into a plan.`);
     });
     res.status(201).json({ questId: qid });
   });
@@ -133,13 +133,13 @@ export function roundRoutes(db) {
   // ---- Pitches ----
   r.post('/rounds/:roundId/pitches', (req, res) => {
     const round = loadRound(req);
-    if (round.status !== 'open') throw new HttpError(409, 'This round is closed to new pitches.');
+    if (round.status !== 'open') throw new HttpError(409, 'This vote is closed to new pitches.');
     const body = parsePitch(round, req.body);
     const id = newId();
     db.tx(() => {
       if (round.limit_mode === 'one_each') {
         const existing = db.get('SELECT id FROM pitches WHERE round_id = ? AND author_id = ?', round.id, req.me.id);
-        if (existing) throw new HttpError(409, 'This round allows one pitch each, and you already have one (it may be a draft). Edit that pitch instead.', { existingPitchId: existing.id });
+        if (existing) throw new HttpError(409, 'This vote allows one pitch each, and you already have one (it may be a draft). Edit that pitch instead.', { existingPitchId: existing.id });
       }
       const t = now();
       db.run('INSERT INTO pitches (id, round_id, author_id, status, title, body, details_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
@@ -159,7 +159,7 @@ export function roundRoutes(db) {
     const round = loadRound(req);
     const p = loadPitch(req, round);
     if (p.author_id !== req.me.id) throw new HttpError(403, 'Only the person who wrote this pitch can edit it.');
-    if (round.status !== 'open') throw new HttpError(409, 'This round is closed, so pitches can no longer be edited.');
+    if (round.status !== 'open') throw new HttpError(409, 'This vote is closed, so pitches can no longer be edited.');
     const body = parsePitch(round, req.body);
     db.tx(() => {
       db.run('UPDATE pitches SET title = ?, body = ?, details_json = ?, status = ?, updated_at = ? WHERE id = ?',
@@ -174,7 +174,7 @@ export function roundRoutes(db) {
     const round = loadRound(req);
     const p = loadPitch(req, round);
     if (!isAuthorOrOrganizer(req, p.author_id)) throw new HttpError(403, 'Only the author or an organizer can delete this pitch.');
-    if (round.quest_id && round.winner_pitch_id === p.id) throw new HttpError(409, 'This pitch became a Side Quest and cannot be deleted.');
+    if (round.quest_id && round.winner_pitch_id === p.id) throw new HttpError(409, 'This pitch became a plan and cannot be deleted.');
     db.tx(() => {
       withdrawPitch(round, p.id);
       deleteTargetSocial('pitch', p.id);
@@ -193,7 +193,7 @@ export function roundRoutes(db) {
 
   r.put('/rounds/:roundId/ballot', (req, res) => {
     const round = loadRound(req);
-    if (round.status !== 'open') throw new HttpError(409, 'Voting on this round is closed. An organizer can reopen it.');
+    if (round.status !== 'open') throw new HttpError(409, 'Voting is closed. An organizer can reopen it.');
     const { rankings } = parse(schemas.ballot, req.body);
     if (new Set(rankings).size !== rankings.length) throw new HttpError(400, 'Each pitch can only appear once in your ranking.');
     const published = new Set(db.all("SELECT id FROM pitches WHERE round_id = ? AND status = 'published'", round.id).map((p) => p.id));

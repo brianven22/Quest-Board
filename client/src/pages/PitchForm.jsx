@@ -131,7 +131,7 @@ export default function PitchForm() {
   if (!type || !d) return <main id="main" tabIndex={-1} className="page"><LoadingBlock /></main>;
   const round = roundRes.data.round;
   if (round.status !== 'open') {
-    return <main id="main" tabIndex={-1} className="page narrow"><p className="notice">This round is closed, so pitches can’t be added or edited.</p><Link to={`/g/${groupId}/rounds/${roundId}`}>Back to the round</Link></main>;
+    return <main id="main" tabIndex={-1} className="page narrow"><p className="notice">This vote is closed, so pitches can’t be added or edited.</p><Link to={`/g/${groupId}/rounds/${roundId}`}>Back to the vote</Link></main>;
   }
 
   const set = (k, v) => setD((x) => ({ ...x, [k]: v }));

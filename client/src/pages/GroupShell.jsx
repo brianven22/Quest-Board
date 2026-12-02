@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { useResource, LoadingBlock, ErrorBlock, useAction, useToast, Badge, AsyncButton } from '../components/ui.jsx';
+import { useResource, LoadingBlock, ErrorBlock, useAction, Badge, AsyncButton } from '../components/ui.jsx';
 import { GroupContext, useGroup } from '../components/GroupContext.jsx';
-import { Flag } from '../components/icons.jsx';
+import { Flag, Home, Ballot, MapPin, Calendar, Coins } from '../components/icons.jsx';
 
 export default function GroupShell() {
   const { groupId } = useParams();
@@ -34,42 +34,56 @@ export default function GroupShell() {
       </main>
     );
   }
-  if (!ctx) return <main id="main" tabIndex={-1} className="page"><LoadingBlock label="Opening the board…" /></main>;
+  if (!ctx) return <main id="main" tabIndex={-1} className="page"><LoadingBlock label="Opening your group…" /></main>;
 
   return (
     <GroupContext.Provider value={ctx}>
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand"><Flag /> <span>The Quest Board</span></Link>
-          <div className="group-title">
+          <Link to={`/g/${groupId}/members`} className="group-title" aria-label={`${ctx.group.name}: members and invite`}>
             <span className="gname">{ctx.group.name}</span>
-            <span className="muted small">{ctx.group.tripYear}</span>
+            <span className="small gyear">{ctx.group.tripYear}</span>
             {ctx.group.isSample && <Badge tone="rust">Sample</Badge>}
-          </div>
-          <nav aria-label="Group">
-            <NavLink end to={`/g/${groupId}`} className="navlink">Board</NavLink>
-            <NavLink to={`/g/${groupId}/calendar`} className="navlink">Calendar</NavLink>
-          </nav>
+          </Link>
+          <TabNav groupId={groupId} className="tabs-top" />
           <MeMenu />
         </div>
       </header>
       <Outlet context={{ board: board.data, reload: board.reload, loading: board.loading }} />
+      <TabNav groupId={groupId} className="tabs-bottom" />
     </GroupContext.Provider>
   );
 }
 
+const TABS = [
+  ['', 'For you', Home, true],
+  ['/votes', 'Votes', Ballot],
+  ['/plans', 'Plans', MapPin],
+  ['/calendar', 'Calendar', Calendar],
+  ['/money', 'Money', Coins],
+];
+
+/** Same five tabs: in the top bar on wide screens, fixed at the bottom on phones. */
+function TabNav({ groupId, className }) {
+  return (
+    <nav aria-label="Group sections" className={`tabnav ${className}`}>
+      {TABS.map(([path, label, Icon, end]) => (
+        <NavLink key={label} end={!!end} to={`/g/${groupId}${path}`} className="tab">
+          <Icon className="tab-icon" />
+          <span className="tab-label">{label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 function MeMenu() {
-  const { groupId, me, group, reload } = useGroup();
+  const { groupId, me, reload } = useGroup();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(me.name);
   const [err, setErr] = useState('');
   const [run, pending] = useAction();
-  const toast = useToast();
-  const link = `${window.location.origin}/join/${group.inviteCode}`;
-
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(link); toast('Invite link copied.'); } catch { toast(`Copy failed. The invite link is ${link}`, 'error'); }
-  };
   const save = async (e) => {
     e.preventDefault();
     if (!name.trim()) { setErr('Your name cannot be blank.'); return; }
@@ -79,15 +93,7 @@ function MeMenu() {
 
   return (
     <div className="me-menu">
-      <details className="invite">
-        <summary className="btn btn-ghost btn-sm">Invite</summary>
-        <div className="popover">
-          <p className="small">Share this link or code with friends:</p>
-          <p className="code-line"><code>{group.inviteCode}</code></p>
-          <input className="link-input" readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />
-          <button type="button" className="btn btn-secondary btn-sm" onClick={copy}>Copy link</button>
-        </div>
-      </details>
+      <Link to={`/g/${groupId}/members`} className="btn btn-ghost btn-sm invite-btn">Invite</Link>
       {editing ? (
         <form className="rename" onSubmit={save} noValidate>
           <label htmlFor="rename-input" className="sr-only">Your display name</label>

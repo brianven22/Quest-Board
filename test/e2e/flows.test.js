@@ -62,7 +62,8 @@ test('sample group: name starts blank, blank is rejected, chosen name is used', 
   await page.getByText('Enter your name so the group knows who you are.').waitFor();
   await name.fill('Juniper');
   await page.getByRole('button', { name: 'Join group' }).click();
-  await page.getByRole('heading', { name: 'Pitch Rounds' }).waitFor();
+  await page.getByRole('heading', { name: 'Hi, Juniper' }).waitFor();
+  await page.getByRole('link', { name: /members and invite/ }).click();
   await page.getByRole('heading', { name: 'Members (5)' }).waitFor();
   const members = await page.locator('.members').innerText();
   assert.match(members, /Juniper/);
@@ -85,11 +86,12 @@ test('full planning flow across two members', async () => {
   await a.getByLabel('Group name').fill('Trail Mix');
   await a.getByLabel('Your name').fill('Avery');
   await a.getByRole('button', { name: 'Create group' }).click();
-  await a.getByRole('heading', { name: 'Pitch Rounds' }).waitFor();
+  await a.getByRole('heading', { name: 'Hi, Avery' }).waitFor();
+  await a.getByText('You’re all caught up').waitFor();
   const boardUrl = a.url();
 
-  // --- B joins with the invite code ---
-  await a.locator('.invite summary').click();
+  // --- B joins with the invite code (shown on the Members page) ---
+  await a.getByRole('link', { name: 'Invite friends' }).click();
   const code = (await a.locator('.code-line code').innerText()).trim();
   await b.goto(BASE);
   await b.getByLabel('Invite code or link').fill(`${BASE}/join/${code}`);
@@ -99,17 +101,19 @@ test('full planning flow across two members', async () => {
   await b.getByText('Enter your name so the group knows who you are.').waitFor();
   await b.getByLabel('Your name').fill('Bea');
   await b.getByRole('button', { name: 'Join group' }).click();
-  await b.getByRole('heading', { name: 'Members (2)' }).waitFor();
+  await b.getByRole('heading', { name: 'Hi, Bea' }).waitFor();
 
-  // --- A opens a Trip round ---
+  // --- A starts a Trip vote from the Votes tab ---
   await a.goto(boardUrl);
-  await a.getByRole('link', { name: 'Open a round' }).click();
-  await a.getByRole('button', { name: 'Open round' }).click();
+  await a.getByRole('link', { name: 'Votes', exact: true }).click();
+  await a.getByRole('heading', { name: 'Votes', level: 1 }).waitFor();
+  await a.getByRole('link', { name: 'Start a vote' }).click();
+  await a.getByRole('button', { name: 'Start vote' }).click();
   await a.getByText('Choose a pitch type.').first().waitFor();
   await a.getByLabel('Title').fill('Summer trip');
   await a.getByLabel(/^Trip/).check();
   await a.getByLabel(/^One pitch each/).check();
-  await a.getByRole('button', { name: 'Open round' }).click();
+  await a.getByRole('button', { name: 'Start vote' }).click();
   await a.getByRole('heading', { name: 'Summer trip' }).waitFor();
   const roundUrl = a.url();
 
@@ -147,12 +151,21 @@ test('full planning flow across two members', async () => {
   await a.getByRole('button', { name: 'Publish pitch' }).click();
   await a.getByRole('heading', { name: 'Ski week' }).waitFor();
 
+  // --- For you tells B to rank; the item links straight to the vote ---
+  await b.goto(boardUrl);
+  await b.getByRole('link', { name: /Rank the pitches: Summer trip/ }).click();
+  await b.getByRole('heading', { name: 'Summer trip' }).waitFor();
+  assert.equal(b.url(), roundUrl);
+
   // --- Both rank privately (keyboard-operable buttons) ---
-  await b.goto(roundUrl);
   await b.getByRole('button', { name: /Add to ranking.*Beach week/ }).click();
   await b.getByRole('button', { name: /Add to ranking.*Ski week/ }).click();
   await b.getByRole('button', { name: 'Submit my ranking' }).click();
   await b.getByText('Your ranking is saved. Only you can see it.').waitFor();
+  await b.goto(boardUrl);
+  await b.getByRole('heading', { name: 'Hi, Bea' }).waitFor();
+  assert.equal(await b.getByRole('link', { name: /Rank the pitches/ }).count(), 0, 'ranking clears the to-do');
+  assert.equal(await b.getByRole('link', { name: /Choose a winner/ }).count(), 0, 'organizer items hidden from members');
 
   await a.goto(roundUrl);
   await a.getByRole('button', { name: /Add to ranking.*Beach week/ }).click();
@@ -166,14 +179,19 @@ test('full planning flow across two members', async () => {
   assert.doesNotMatch(results, /\bBea\b|Avery/, 'results never name voters');
   assert.match(await a.locator('.organizer-panel').innerText(), /No winner chosen yet/, 'no automatic winner');
 
-  // --- Manual winner, then Make it a Side Quest ---
+  // --- Organizer's For you asks for a winner (never picks one) ---
+  await a.goto(boardUrl);
+  await a.getByRole('link', { name: /Choose a winner: Summer trip/ }).click();
+  await a.getByRole('heading', { name: 'Summer trip' }).waitFor();
+
+  // --- Manual winner, then Make it a plan ---
   await a.getByRole('button', { name: /Choose as winner.*Beach week/ }).click();
   await a.getByText('Winner chosen:').waitFor();
-  await a.getByRole('button', { name: 'Make it a Side Quest' }).click();
-  await a.getByText('now a Side Quest').first().waitFor();
+  await a.getByRole('button', { name: 'Make it a plan' }).click();
+  await a.getByText('now a plan').first().waitFor();
 
   // --- Date poll: private picks, counts only, manual confirm ---
-  await a.goto(boardUrl);
+  await a.goto(`${boardUrl}/plans`);
   const qa = card(a, 'Beach week');
   await qa.getByText('Proposed', { exact: true }).waitFor();
   await qa.getByRole('button', { name: '+ Suggest a date' }).click();
@@ -182,6 +200,8 @@ test('full planning flow across two members', async () => {
   await qa.getByText('2 candidate dates').waitFor();
 
   await b.goto(boardUrl);
+  await b.getByRole('link', { name: /Pick your dates: Beach week/ }).click();
+  await b.waitForURL(/\/plans#q-/);
   const qb = card(b, 'Beach week');
   await qb.getByRole('checkbox').first().check();
   await b.getByText('Availability saved privately.').waitFor();
@@ -217,7 +237,7 @@ test('full planning flow across two members', async () => {
   assert.equal(await a.locator('.cal-chip.cal-confirmed', { hasText: 'Beach week' }).count(), 1, 'chip on the confirmed date');
 
   // --- Reactions dropdown: keyboard open/Escape, like toggle, comments ---
-  await b.goto(boardUrl);
+  await b.goto(`${boardUrl}/plans`);
   const rbtn = qb.locator('.react-btn');
   await rbtn.focus();
   assert.equal(await rbtn.getAttribute('aria-expanded'), 'true', 'focus opens');
@@ -243,12 +263,14 @@ test('full planning flow across two members', async () => {
   await qb.locator('.comment').filter({ hasText: 'Count me in!' }).filter({ hasText: /\bBea\b/ }).waitFor();
   assert.match(await rbtn.getAttribute('aria-label'), /1 comment/);
 
-  await a.goto(boardUrl);
+  await a.goto(`${boardUrl}/plans`);
   await qa.locator('.react-btn').click();
   await qa.getByRole('button', { name: /^Who liked/ }).click();
   await qa.locator('.likers li').filter({ hasText: /^Bea$/ }).waitFor();
 
-  // --- Expenses ---
+  // --- Expenses (Money tab) ---
+  await a.getByRole('link', { name: 'Money', exact: true }).click();
+  await a.getByRole('heading', { name: 'Money', level: 1 }).waitFor();
   await a.getByRole('button', { name: 'Add expense' }).click();
   const form = a.getByRole('form', { name: 'Add an expense' });
   await form.getByRole('button', { name: 'Add expense' }).click();
@@ -269,12 +291,19 @@ test('full planning flow across two members', async () => {
   await a.getByRole('button', { name: /^Remove\s+Beach house deposit/ }).click();
   await a.getByText('No expenses yet').waitFor();
 
-  // --- Phone width renders the board without horizontal scroll ---
+  // --- Phone width: bottom tab bar switches pages, no horizontal scroll ---
   await a.setViewportSize({ width: 390, height: 844 });
-  await a.reload();
-  await a.getByRole('heading', { name: 'Side Quests' }).waitFor();
-  const overflow = await a.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert.ok(overflow <= 0, `no horizontal scroll (overflow ${overflow}px)`);
+  await a.goto(boardUrl);
+  const bottomTabs = a.locator('nav.tabs-bottom');
+  assert.equal(await bottomTabs.isVisible(), true, 'bottom tabs shown on phones');
+  assert.equal(await a.locator('nav.tabs-top').isVisible(), false, 'top tabs hidden on phones');
+  for (const [tab, heading] of [['Votes', 'Votes'], ['Plans', 'Plans'], ['Calendar', 'Calendar'], ['Money', 'Money'], ['For you', 'Hi, Avery']]) {
+    await bottomTabs.getByRole('link', { name: tab, exact: true }).click();
+    await a.getByRole('heading', { name: heading, level: 1 }).waitFor();
+    assert.equal(await bottomTabs.getByRole('link', { name: tab, exact: true }).getAttribute('aria-current'), 'page');
+    const overflow = await a.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `${tab}: no horizontal scroll (overflow ${overflow}px)`);
+  }
 
   assert.deepEqual(a.errors, []);
   assert.deepEqual(b.errors, []);

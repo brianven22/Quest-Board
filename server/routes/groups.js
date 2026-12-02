@@ -108,14 +108,14 @@ export function memberGroupRoutes(db) {
   });
 
   r.put('/main-quest', (req, res) => {
-    requireOrganizer(req, 'pin the Main Quest');
+    requireOrganizer(req, 'choose the Big Trip');
     const { questId } = parse(schemas.mainQuest, req.body);
     if (questId) {
       const q = db.get("SELECT * FROM quests WHERE id = ? AND group_id = ? AND kind = 'side'", questId, req.group.id);
-      if (!q) throw new HttpError(404, 'Only a Side Quest in this group can be pinned as the Main Quest.');
-      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} pinned "${q.title}" as the Main Quest.`);
+      if (!q) throw new HttpError(404, 'Only a plan in this group can be made the Big Trip.');
+      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} pinned "${q.title}" as the Big Trip.`);
     } else {
-      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} unpinned the Main Quest.`);
+      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} unpinned the Big Trip.`);
     }
     db.run('UPDATE groups SET main_quest_id = ? WHERE id = ?', questId, req.group.id);
     res.json({ ok: true });

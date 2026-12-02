@@ -39,18 +39,19 @@ export function RoundCard({ round }) {
 }
 
 export function MainQuestBanner({ quest }) {
+  const { groupId } = useGroup();
   if (!quest) return null;
   const going = quest.rsvp.going?.length ?? 0;
   return (
     <section className="main-quest" aria-labelledby="mq-h">
-      <p className="eyebrow"><Pin /> Main Quest</p>
+      <p className="eyebrow"><Pin /> The Big Trip</p>
       <h2 id="mq-h">{quest.title}</h2>
       <ul className="meta">
         {quest.confirmed ? <li><Calendar /> {fmtRange(quest.confirmed.start, quest.confirmed.end)}</li> : <li><Calendar /> Date not confirmed yet</li>}
         {quest.location && <li><MapPin /> {quest.location}</li>}
         {quest.confirmed && <li>{going} going</li>}
       </ul>
-      <a className="btn-link" href={`#q-${quest.id}`}>Jump to the quest card</a>
+      <Link className="btn-link" to={`/g/${groupId}/plans#q-${quest.id}`}>See the plan</Link>
     </section>
   );
 }

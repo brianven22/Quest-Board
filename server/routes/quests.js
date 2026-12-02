@@ -12,11 +12,11 @@ export function questRoutes(db) {
 
   const loadQuest = (req) => {
     const q = db.get('SELECT * FROM quests WHERE id = ? AND group_id = ?', req.params.questId, req.group.id);
-    if (!q) throw new HttpError(404, 'That quest could not be found.');
+    if (!q) throw new HttpError(404, 'That plan could not be found.');
     return q;
   };
   const requireSide = (q) => {
-    if (q.kind !== 'side') throw new HttpError(400, 'Quest Log entries do not have dates.');
+    if (q.kind !== 'side') throw new HttpError(400, 'Someday ideas do not have dates.');
   };
   const parseDates = (list) => list.map((d, i) => {
     try { return parse(schemas.dateRange, d); } catch (e) {
@@ -32,7 +32,7 @@ export function questRoutes(db) {
 
   r.post('/quests', (req, res) => {
     const body = parse(schemas.quest, req.body);
-    if (body.kind === 'log' && body.dates.length) throw new HttpError(400, 'Quest Log entries are date-free. Create a Side Quest to add dates.');
+    if (body.kind === 'log' && body.dates.length) throw new HttpError(400, 'Someday ideas are date-free. Add a plan to use dates.');
     const dates = parseDates(body.dates);
     const id = newId();
     const t = now();
@@ -41,8 +41,8 @@ export function questRoutes(db) {
         VALUES (?,?,?,?,?,?,?,?,?)`, id, req.group.id, body.kind, body.title, body.location, body.details, req.me.id, t, t);
       for (const d of dates) db.run('INSERT INTO date_options (id, quest_id, start_date, end_date) VALUES (?,?,?,?)', newId(), id, d.start, d.end);
       logActivity(db, req.group.id, req.me.id, body.kind === 'side'
-        ? `${req.me.display_name} added a Side Quest: "${body.title}".`
-        : `${req.me.display_name} added "${body.title}" to the Quest Log.`);
+        ? `${req.me.display_name} added a plan: "${body.title}".`
+        : `${req.me.display_name} added "${body.title}" to Someday.`);
     });
     res.status(201).json({ id });
   });
@@ -56,7 +56,7 @@ export function questRoutes(db) {
 
   r.delete('/quests/:questId', (req, res) => {
     const q = loadQuest(req);
-    if (req.me.role !== 'organizer' && req.me.id !== q.author_id) throw new HttpError(403, 'Only the creator or an organizer can delete this quest.');
+    if (req.me.role !== 'organizer' && req.me.id !== q.author_id) throw new HttpError(403, 'Only the creator or an organizer can delete this.');
     db.tx(() => {
       db.run('DELETE FROM reactions WHERE target_type = ? AND target_id = ?', 'quest', q.id);
       db.run('DELETE FROM comments WHERE target_type = ? AND target_id = ?', 'quest', q.id);
@@ -82,7 +82,7 @@ export function questRoutes(db) {
 
   r.delete('/quests/:questId/dates/:optionId', (req, res) => {
     const q = loadQuest(req);
-    if (req.me.role !== 'organizer' && req.me.id !== q.author_id) throw new HttpError(403, 'Only the quest creator or an organizer can remove a date.');
+    if (req.me.role !== 'organizer' && req.me.id !== q.author_id) throw new HttpError(403, 'Only the plan’s creator or an organizer can remove a date.');
     if (q.confirmed_option_id === req.params.optionId) throw new HttpError(409, 'Unconfirm this date before removing it.');
     const r2 = db.run('DELETE FROM date_options WHERE id = ? AND quest_id = ?', req.params.optionId, q.id);
     if (!r2.changes) throw new HttpError(404, 'That date is not in this poll.');
@@ -129,7 +129,7 @@ export function questRoutes(db) {
   r.put('/quests/:questId/rsvp', (req, res) => {
     const q = loadQuest(req);
     const { status } = parse(schemas.rsvp, req.body);
-    if (status && !RSVP_FOR[q.kind].includes(status)) throw new HttpError(400, 'That response does not apply to this kind of quest.');
+    if (status && !RSVP_FOR[q.kind].includes(status)) throw new HttpError(400, 'That response does not apply here.');
     if (q.kind === 'side' && status && !q.confirmed_option_id) throw new HttpError(409, 'RSVPs open once an organizer confirms a date. Mark your availability in the date poll for now.');
     if (status) {
       db.run(`INSERT INTO rsvps (quest_id, member_id, status, updated_at) VALUES (?,?,?,?)

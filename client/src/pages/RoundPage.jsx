@@ -95,21 +95,21 @@ export default function RoundPage() {
   const setStatus = (status) => run(async () => { await api.put(`${base}/status`, { status }); await refresh(); },
     { success: status === 'closed' ? 'Voting closed.' : 'Voting reopened.' });
   const pickWinner = (p) => run(async () => { await api.put(`${base}/winner`, { pitchId: p.id }); await refresh(); },
-    { success: `"${p.title}" is the winner. You can now turn it into a Side Quest.` });
+    { success: `"${p.title}" is the winner. You can now turn it into a plan.` });
   const clearWinner = () => run(async () => { await api.put(`${base}/winner`, { pitchId: null }); await refresh(); }, { success: 'Winner cleared.' });
   const makeQuest = () => run(async () => { const r = await api.post(`${base}/make-quest`); await refresh(); return r; },
-    { success: 'Side Quest created. Next: confirm a date.' });
+    { success: 'Plan created. Next: confirm a date on the Plans tab.' });
   const del = () => {
-    if (!window.confirm(`Delete the round "${round.title}" and all its pitches and ballots?`)) return;
-    run(async () => { await api.del(base); reloadBoard(); nav(`/g/${groupId}`); }, { success: 'Round deleted.' });
+    if (!window.confirm(`Delete the vote "${round.title}" and all its pitches and ballots?`)) return;
+    run(async () => { await api.del(base); reloadBoard(); nav(`/g/${groupId}/votes`); }, { success: 'Vote deleted.' });
   };
 
   return (
     <main id="main" tabIndex={-1} className="page round-page">
-      <p><Link to={`/g/${groupId}`}>← Back to the board</Link></p>
+      <p><Link to={`/g/${groupId}/votes`}>← All votes</Link></p>
       <header className="page-head">
         <div>
-          <p className="eyebrow">{PITCH_TYPES[round.pitchType].label} round · {round.limitMode === 'one_each' ? 'one pitch each' : 'unlimited pitches'}</p>
+          <p className="eyebrow">{PITCH_TYPES[round.pitchType].label} vote · {round.limitMode === 'one_each' ? 'one pitch each' : 'unlimited pitches'}</p>
           <h1>{round.title}</h1>
           {round.description && <p className="lede">{round.description}</p>}
           <ul className="meta">
@@ -126,7 +126,7 @@ export default function RoundPage() {
         <section className="card panel organizer-panel" aria-labelledby="decide-h">
           <h2 id="decide-h" className="h-sm">Decision</h2>
           {round.winner ? (
-            <p>Winner chosen: <strong>{round.winner.title}</strong>{round.questId && <> · <Link to={`/g/${groupId}#q-${round.questId}`}>now a Side Quest</Link></>}</p>
+            <p>Winner chosen: <strong>{round.winner.title}</strong>{round.questId && <> · <Link to={`/g/${groupId}/plans#q-${round.questId}`}>now a plan</Link></>}</p>
           ) : <p className="muted">No winner chosen yet. {isOrganizer ? 'Review the results, then choose a winner on a pitch card.' : 'An organizer will choose after reviewing the results.'}</p>}
           {isOrganizer && (
             <div className="actions wrap">
@@ -134,7 +134,7 @@ export default function RoundPage() {
                 ? <AsyncButton className="btn btn-secondary" pending={pending} onClick={() => setStatus('closed')}>Close voting</AsyncButton>
                 : <AsyncButton className="btn btn-secondary" pending={pending} onClick={() => setStatus('open')}>Reopen voting</AsyncButton>}
               {round.winner && !round.questId && <>
-                <AsyncButton pending={pending} onClick={makeQuest} pendingText="Creating…">Make it a Side Quest</AsyncButton>
+                <AsyncButton pending={pending} onClick={makeQuest} pendingText="Creating…">Make it a plan</AsyncButton>
                 <button type="button" className="btn btn-ghost" disabled={pending} onClick={clearWinner}>Clear winner</button>
               </>}
             </div>
@@ -157,7 +157,7 @@ export default function RoundPage() {
           )}
           {published.length ? (
             <div className="cards">{published.map((p) => <PitchCard key={p.id} pitch={p} round={round} onPickWinner={pickWinner} picking={pending} />)}</div>
-          ) : <Empty title="No published pitches yet">{round.status === 'open' ? 'Be the first to pitch a fully planned idea.' : 'This round closed without pitches.'}</Empty>}
+          ) : <Empty title="No published pitches yet">{round.status === 'open' ? 'Be the first to pitch a fully planned idea.' : 'This vote closed without pitches.'}</Empty>}
         </section>
 
         <div className="stack">
@@ -171,8 +171,8 @@ export default function RoundPage() {
           </section>
           {(isOrganizer || round.author.id === me.id) && (
             <p className="small">
-              <Link to={`/g/${groupId}/rounds/${round.id}/edit`}>Edit round details</Link>{' · '}
-              <button type="button" className="btn-link small danger" onClick={del} disabled={pending}>Delete round</button>
+              <Link to={`/g/${groupId}/rounds/${round.id}/edit`}>Edit vote details</Link>{' · '}
+              <button type="button" className="btn-link small danger" onClick={del} disabled={pending}>Delete vote</button>
             </p>
           )}
         </div>

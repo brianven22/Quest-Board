@@ -41,7 +41,7 @@ export default function JoinPage() {
           {data.me ? (
             <>
               <p>You’re already in this group as <strong>{data.me.name}</strong>.</p>
-              <Link className="btn btn-primary" to={`/g/${data.group.id}`}>Open the board</Link>
+              <Link className="btn btn-primary" to={`/g/${data.group.id}`}>Open the group</Link>
             </>
           ) : (
             <form onSubmit={submit} noValidate>

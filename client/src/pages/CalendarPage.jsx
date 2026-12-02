@@ -52,7 +52,7 @@ function MonthGrid({ quests }) {
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => shift(1)}><span className="sr-only">Next month</span><span aria-hidden="true">Next</span> →</button>
       </div>
       <table className="month-grid">
-        <caption className="sr-only">{monthLabel}: confirmed and proposed Side Quests</caption>
+        <caption className="sr-only">{monthLabel}: confirmed plans and plans still picking dates</caption>
         <thead><tr>{WEEKDAYS.map((w) => <th key={w} scope="col">{w}</th>)}</tr></thead>
         <tbody>
           {weeks.map((week, wi) => (
@@ -110,16 +110,16 @@ export default function CalendarPage() {
   return (
     <main id="main" tabIndex={-1} className="page calendar-page">
       <h1>Calendar</h1>
-      <p className="lede">Side Quests by date. Proposed quests show on each candidate date until an organizer confirms one. Date-poll picks stay private here too.</p>
+      <p className="lede">Plans by date. Plans still picking dates show on every suggested date until an organizer confirms one. Who picked which date stays private.</p>
       <div className="calendar-layout">
         <MonthGrid quests={board.quests} />
         <div className="agenda">
-          {group('cal-up', 'Upcoming · Confirmed', null, upcoming, 'No confirmed quests coming up.')}
+          {group('cal-up', 'Upcoming · Confirmed', null, upcoming, 'No confirmed plans coming up.')}
           {group('cal-prop', 'Proposed', 'Candidate dates are still being polled.', proposed, 'Nothing waiting on a date.')}
           {group('cal-un', 'Unscheduled', 'No candidate dates yet.', unscheduled, 'Everything has at least one date.')}
           {past.length > 0 && (
             <details className="closed-rounds">
-              <summary>Past quests ({past.length})</summary>
+              <summary>Past plans ({past.length})</summary>
               <div className="cards">{past.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} />)}</div>
             </details>
           )}

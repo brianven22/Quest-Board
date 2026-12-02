@@ -139,7 +139,7 @@ export function ensureSampleGroup(db) {
     }
 
     activity(m.wren, 'Wren Ashby started the group.');
-    activity(m.wren, 'Wren Ashby opened a pitch round: "Next summer\'s big trip".');
+    activity(m.wren, 'Wren Ashby started a vote: "Next summer\'s big trip".');
     activity(m.wren, 'Wren Ashby confirmed "Lantern picnic in Hollow Park".');
     return true;
   });

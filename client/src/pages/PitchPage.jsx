@@ -15,7 +15,7 @@ export default function PitchPage() {
   const { data, error, reload } = useResource(`/groups/${groupId}/rounds/${roundId}/pitches/${pitchId}`);
   const [run, pending] = useAction();
 
-  if (error && !data) return <main id="main" tabIndex={-1} className="page narrow"><p><Link to={`/g/${groupId}/rounds/${roundId}`}>← Back to the round</Link></p><ErrorBlock error={error} onRetry={reload} /></main>;
+  if (error && !data) return <main id="main" tabIndex={-1} className="page narrow"><p><Link to={`/g/${groupId}/rounds/${roundId}`}>← Back to the vote</Link></p><ErrorBlock error={error} onRetry={reload} /></main>;
   if (!data) return <main id="main" tabIndex={-1} className="page"><LoadingBlock label="Loading the pitch…" /></main>;
   const { pitch, round } = data;
 

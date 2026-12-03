@@ -35,7 +35,7 @@ export function reactionSummary(db, targetType, targetId, meId, mm) {
 
 const RSVP_KEYS = { side: ['going', 'maybe', 'cant'], log: ['interested', 'not_for_me'] };
 
-export function questView(db, q, meId, mm, mainQuestId) {
+export function questView(db, q, meId, mm) {
   const keys = RSVP_KEYS[q.kind];
   const rsvpRows = db.all('SELECT member_id, status FROM rsvps WHERE quest_id = ? ORDER BY updated_at', q.id);
   const rsvp = Object.fromEntries(keys.map((k) => [k, rsvpRows.filter((r) => r.status === k).map((r) => who(mm, r.member_id))]));
@@ -70,7 +70,7 @@ export function questView(db, q, meId, mm, mainQuestId) {
     confirmed,
     rsvp,
     myRsvp: rsvpRows.find((r) => r.member_id === meId)?.status ?? null,
-    isMainQuest: mainQuestId === q.id,
+    isMain: !!q.is_main,
     reactions: reactionSummary(db, 'quest', q.id, meId, mm),
     createdAt: q.created_at,
     updatedAt: q.updated_at,
@@ -94,7 +94,9 @@ export function pitchView(db, p, meId, mm) {
 }
 
 export function roundSummary(db, r, meId, mm) {
-  const published = db.all("SELECT id, title FROM pitches WHERE round_id = ? AND status = 'published'", r.id);
+  const published = db.all("SELECT id, title, details_json, author_id FROM pitches WHERE round_id = ? AND status = 'published' ORDER BY created_at, id", r.id);
+  const tally = roundResults(db, r.id);
+  const firstChoice = tally.rounds[0]?.counts ?? {};
   const winner = published.find((p) => p.id === r.winner_pitch_id) ?? null;
   return {
     id: r.id,
@@ -110,6 +112,14 @@ export function roundSummary(db, r, meId, mm) {
     ballotCount: db.get('SELECT COUNT(*) AS n FROM ballots WHERE round_id = ?', r.id).n,
     iVoted: !!db.get('SELECT 1 AS x FROM ballots WHERE round_id = ? AND member_id = ?', r.id, meId),
     winner: winner ? { id: winner.id, title: winner.title } : null,
+    // Council options with aggregate first-choice counts only. Never who voted.
+    options: published.map((p) => ({
+      id: p.id,
+      title: p.title,
+      details: JSON.parse(p.details_json),
+      author: who(mm, p.author_id),
+      firstChoice: firstChoice[p.id] ?? 0,
+    })),
     questId: r.quest_id,
     reactions: reactionSummary(db, 'round', r.id, meId, mm),
     createdAt: r.created_at,
@@ -124,7 +134,7 @@ export function roundResults(db, roundId) {
 }
 
 export function groupView(g) {
-  return { id: g.id, name: g.name, tripYear: g.trip_year, inviteCode: g.invite_code, isSample: !!g.is_sample, mainQuestId: g.main_quest_id };
+  return { id: g.id, name: g.name, tripYear: g.trip_year, inviteCode: g.invite_code, isSample: !!g.is_sample };
 }
 
 export function meView(me) {
@@ -136,7 +146,7 @@ export function boardPayload(db, group, me) {
   const rounds = db.all('SELECT * FROM rounds WHERE group_id = ? ORDER BY status = \'closed\', created_at DESC', group.id)
     .map((r) => roundSummary(db, r, me.id, mm));
   const quests = db.all('SELECT * FROM quests WHERE group_id = ? ORDER BY created_at DESC', group.id)
-    .map((q) => questView(db, q, me.id, mm, group.main_quest_id));
+    .map((q) => questView(db, q, me.id, mm));
   const expenses = db.all('SELECT * FROM expenses WHERE group_id = ? ORDER BY date DESC, created_at DESC', group.id)
     .map((e) => expenseView(e, mm));
   const subtotals = db.all('SELECT currency, SUM(amount_cents) AS cents, COUNT(*) AS n FROM expenses WHERE group_id = ? GROUP BY currency ORDER BY currency', group.id)

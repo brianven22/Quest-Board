@@ -139,11 +139,33 @@ CREATE TABLE IF NOT EXISTS idempotency (
 );
 `;
 
+/**
+ * Additive, idempotent migrations for databases created by earlier versions.
+ * Never drops or rewrites user data.
+ */
+function migrate(raw) {
+  const cols = (table) => raw.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols('quests').includes('is_main')) {
+    raw.exec('BEGIN');
+    try {
+      raw.exec('ALTER TABLE quests ADD COLUMN is_main INTEGER NOT NULL DEFAULT 0');
+      // The old single "Main Quest" pin becomes a real Main Quest.
+      raw.exec(`UPDATE quests SET is_main = 1
+        WHERE id IN (SELECT main_quest_id FROM groups WHERE main_quest_id IS NOT NULL) AND kind = 'side'`);
+      raw.exec('COMMIT');
+    } catch (e) {
+      raw.exec('ROLLBACK');
+      throw e;
+    }
+  }
+}
+
 export function openDb(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const raw = new DatabaseSync(path);
   raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
   raw.exec(SCHEMA);
+  migrate(raw);
   const cache = new Map();
   const stmt = (sql) => {
     let s = cache.get(sql);

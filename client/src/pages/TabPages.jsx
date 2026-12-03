@@ -4,7 +4,8 @@ import { useGroup } from '../components/GroupContext.jsx';
 import { Empty, useToast } from '../components/ui.jsx';
 import QuestCard from '../components/QuestCard.jsx';
 import ExpensePanel from '../components/ExpensePanel.jsx';
-import { RoundCard, MemberList, ActivityFeed } from '../components/BoardBits.jsx';
+import { MemberList, ActivityFeed } from '../components/BoardBits.jsx';
+import CouncilCard from '../components/CouncilCard.jsx';
 
 function TabHead({ title, sub, children }) {
   return (
@@ -32,24 +33,19 @@ function useScrollToHash(ready) {
   }, [hash, ready]);
 }
 
-export function VotesPage() {
-  const { board } = useOutletContext();
+export function MainQuestsPage() {
+  const { board, reload } = useOutletContext();
   const { groupId } = useGroup();
-  const open = board.rounds.filter((r) => r.status === 'open');
-  const closed = board.rounds.filter((r) => r.status === 'closed');
+  useScrollToHash(true);
+  const mains = board.quests.filter((q) => q.isMain);
   return (
     <main id="main" tabIndex={-1} className="page tab-page">
-      <TabHead title="Votes" sub="Everyone pitches a fully planned idea, ranks the pitches privately, then an organizer picks the winner.">
-        <Link className="btn btn-primary" to={`/g/${groupId}/rounds/new`}>Start a vote</Link>
+      <TabHead title="Main Quests" sub="The big, all-out trips. Plan them in full: where, when, housing, travel, itinerary and costs.">
+        <Link className="btn btn-primary" to={`/g/${groupId}/main/new`}>+ Main Quest</Link>
       </TabHead>
-      {board.rounds.length === 0 && <Empty title="No votes yet">Start one for a big trip, a weekend plan, or Friday dinner.</Empty>}
-      {open.length > 0 && <div className="vote-rows">{open.map((r) => <RoundCard key={r.id} round={r} />)}</div>}
-      {closed.length > 0 && (
-        <details className="closed-rounds" open={open.length === 0}>
-          <summary>Closed votes ({closed.length})</summary>
-          <div className="vote-rows">{closed.map((r) => <RoundCard key={r.id} round={r} />)}</div>
-        </details>
-      )}
+      {mains.length
+        ? <div className="main-list">{mains.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} expanded />)}</div>
+        : <Empty title="No Main Quests yet">Plan the group’s big trip with <Link to={`/g/${groupId}/main/new`}>+ Main Quest</Link>.</Empty>}
     </main>
   );
 }
@@ -59,7 +55,6 @@ const FILTERS = [
   ['confirmed', 'Confirmed'],
   ['proposed', 'Picking dates'],
   ['unscheduled', 'No date yet'],
-  ['someday', 'Someday'],
 ];
 
 const STAGES = [
@@ -68,7 +63,7 @@ const STAGES = [
   ['unscheduled', 'No date yet', 'Suggest a date to get these moving.'],
 ];
 
-export function PlansPage() {
+export function SideQuestsPage() {
   const { board, reload } = useOutletContext();
   const { groupId } = useGroup();
   const { hash } = useLocation();
@@ -76,23 +71,32 @@ export function PlansPage() {
   useEffect(() => { if (hash) setFilter('all'); }, [hash]);
   useScrollToHash(true);
 
-  const order = { confirmed: 0, proposed: 1, unscheduled: 2 };
-  const plans = board.quests.filter((q) => q.kind === 'side').sort((a, b) => order[a.state] - order[b.state]);
-  const someday = board.quests.filter((q) => q.kind === 'log');
-  const countOf = (k) => (k === 'all' ? plans.length + someday.length : k === 'someday' ? someday.length : plans.filter((q) => q.state === k).length);
-  const shownPlans = filter === 'all' ? plans : filter === 'someday' ? [] : plans.filter((q) => q.state === filter);
-  const showSomeday = filter === 'all' || filter === 'someday';
+  const councils = board.rounds.filter((r) => r.status === 'open' && !r.winner);
+  const pastCouncils = board.rounds.filter((r) => !(r.status === 'open' && !r.winner));
+  const quests = board.quests.filter((q) => q.kind === 'side' && !q.isMain);
+  const countOf = (k) => (k === 'all' ? quests.length : quests.filter((q) => q.state === k).length);
+  const g = `/g/${groupId}`;
 
   return (
     <main id="main" tabIndex={-1} className="page tab-page">
-      <TabHead title="Plans" sub="Dated plans: pick the dates you can make, an organizer confirms one, then RSVP.">
+      <TabHead title="Side Quests" sub="Outings and gatherings. Add one directly, or call a Council to let the group vote.">
         <div className="actions">
-          <Link className="btn btn-primary" to={`/g/${groupId}/quests/new?kind=side`}>Add a plan</Link>
-          <Link className="btn btn-secondary" to={`/g/${groupId}/quests/new?kind=log`}>Add a someday idea</Link>
+          <Link className="btn btn-primary" to={`${g}/quests/new?kind=side`}>+ Side Quest</Link>
+          <Link className="btn btn-secondary" to={`${g}/councils/new`}>+ Call a Council</Link>
         </div>
       </TabHead>
 
-      <div className="filters" role="group" aria-label="Filter plans">
+      <section aria-labelledby="councils-h" className="board-section councils">
+        <div className="stage-head">
+          <h2 id="councils-h">Councils in session <span className="muted">({councils.length})</span></h2>
+          <p className="section-sub">The group is deciding. Vote, or add an alternative. An organizer locks in the winner.</p>
+        </div>
+        {councils.length
+          ? <div className="cards council-cards">{councils.map((r) => <CouncilCard key={r.id} round={r} onChanged={reload} />)}</div>
+          : <p className="stage-empty muted small">No Councils right now. <Link to={`${g}/councils/new`}>Call one</Link> when the group needs to decide.</p>}
+      </section>
+
+      <div className="filters" role="group" aria-label="Filter Side Quests">
         {FILTERS.map(([k, label]) => (
           <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
             {label} <span className="chip-count">{countOf(k)}</span>
@@ -100,13 +104,11 @@ export function PlansPage() {
         ))}
       </div>
 
-      {filter === 'all' && plans.length === 0 && (
-        <Empty title="No plans yet">Add one, or turn a winning pitch into a plan.</Empty>
-      )}
-      {filter === 'all' && plans.length > 0 && (
+      {quests.length === 0 && <Empty title="No Side Quests yet">Add one directly, or call a Council and lock in the winner.</Empty>}
+      {filter === 'all' && quests.length > 0 && (
         <div className="stage-board">
           {STAGES.map(([state, title, sub]) => {
-            const list = plans.filter((q) => q.state === state);
+            const list = quests.filter((q) => q.state === state);
             return (
               <section key={state} aria-labelledby={`stage-${state}`} className={`board-section stage stage-${state} ${list.length ? '' : 'is-empty'}`}>
                 <div className="stage-head">
@@ -121,23 +123,51 @@ export function PlansPage() {
           })}
         </div>
       )}
-      {filter !== 'all' && filter !== 'someday' && (
-        shownPlans.length
-          ? <div className="cards">{shownPlans.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} />)}</div>
-          : <Empty title="Nothing here">Try another filter.</Empty>
-      )}
+      {filter !== 'all' && (() => {
+        const list = quests.filter((q) => q.state === filter);
+        return list.length
+          ? <div className="cards">{list.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} />)}</div>
+          : <Empty title="Nothing here">Try another filter.</Empty>;
+      })()}
 
-      {showSomeday && (
-        <section aria-labelledby="someday-h" className="board-section someday">
-          <div className="stage-head">
-            <h2 id="someday-h">Someday <span className="muted">({someday.length})</span></h2>
-            <p className="section-sub">Ideas you’d like to do eventually. No dates needed.</p>
-          </div>
-          {someday.length
-            ? <div className="cards">{someday.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} />)}</div>
-            : <Empty title="No someday ideas yet">Jot down things you’d love to do one day.</Empty>}
-        </section>
+      {pastCouncils.length > 0 && (
+        <details className="closed-rounds">
+          <summary>Past Councils ({pastCouncils.length})</summary>
+          <div className="cards council-cards">{pastCouncils.map((r) => <CouncilCard key={r.id} round={r} onChanged={reload} />)}</div>
+        </details>
       )}
+    </main>
+  );
+}
+
+export function QuestLogPage() {
+  const { board, reload } = useOutletContext();
+  const { groupId } = useGroup();
+  useScrollToHash(true);
+  const log = board.quests.filter((q) => q.kind === 'log');
+  const g = `/g/${groupId}`;
+  return (
+    <main id="main" tabIndex={-1} className="page tab-page">
+      <TabHead title="Quest Log" sub="Someday ideas. No dates needed. When one is ready, make it a Side Quest or call a Council.">
+        <Link className="btn btn-primary" to={`${g}/quests/new?kind=log`}>+ Add an idea</Link>
+      </TabHead>
+      {log.length ? (
+        <div className="cards">
+          {log.map((q) => (
+            <div key={q.id} className="log-item">
+              <QuestCard quest={q} onChanged={reload} />
+              <div className="log-actions">
+                <Link className="btn btn-secondary btn-sm" to={`${g}/quests/new?kind=side&title=${encodeURIComponent(q.title)}&location=${encodeURIComponent(q.location)}&details=${encodeURIComponent(q.details)}`}>
+                  Make it a Side Quest<span className="sr-only">: {q.title}</span>
+                </Link>
+                <Link className="btn btn-ghost btn-sm" to={`${g}/councils/new?option=${encodeURIComponent(q.title)}&notes=${encodeURIComponent(q.details)}`}>
+                  Call a Council<span className="sr-only"> about {q.title}</span>
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <Empty title="The Quest Log is empty">Jot down things you’d love to do one day.</Empty>}
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useResource, useAction, LoadingBlock, ErrorBlock, Badge, Empty, AsyncButton } from '../components/ui.jsx';
@@ -7,6 +8,7 @@ import ReactionMenu from '../components/ReactionMenu.jsx';
 import RankBallot from '../components/RankBallot.jsx';
 import { MissingHint, CostSummary, keyFacts } from '../components/PitchBits.jsx';
 import { Lock } from '../components/icons.jsx';
+import { AddOptionForm } from '../components/CouncilCard.jsx';
 
 function PitchCard({ pitch, round, onPickWinner, picking }) {
   const { groupId, isOrganizer } = useGroup();
@@ -80,42 +82,44 @@ export default function RoundPage() {
   const nav = useNavigate();
   const { data, error, loading, reload } = useResource(`/groups/${groupId}/rounds/${roundId}`);
   const [run, pending] = useAction();
+  const [adding, setAdding] = useState(false);
 
   if (error && !data) return <main id="main" tabIndex={-1} className="page"><ErrorBlock error={error} onRetry={reload} /></main>;
-  if (!data) return <main id="main" tabIndex={-1} className="page"><LoadingBlock label="Loading the round…" /></main>;
+  if (!data) return <main id="main" tabIndex={-1} className="page"><LoadingBlock label="Loading the Council…" /></main>;
 
   const { round, pitches, myBallot, results } = data;
   const published = pitches.filter((p) => p.status === 'published');
   const drafts = pitches.filter((p) => p.status === 'draft');
   const mineCount = pitches.filter((p) => p.isMine).length;
   const canPitch = round.status === 'open' && (round.limitMode === 'unlimited' || mineCount === 0);
+  const isQuick = round.pitchType !== 'trip';
   const base = `/groups/${groupId}/rounds/${roundId}`;
   const refresh = async () => { await reload(); reloadBoard(); };
 
   const setStatus = (status) => run(async () => { await api.put(`${base}/status`, { status }); await refresh(); },
     { success: status === 'closed' ? 'Voting closed.' : 'Voting reopened.' });
   const pickWinner = (p) => run(async () => { await api.put(`${base}/winner`, { pitchId: p.id }); await refresh(); },
-    { success: `"${p.title}" is the winner. You can now turn it into a plan.` });
+    { success: `"${p.title}" is the winner. You can now make it a Side Quest.` });
   const clearWinner = () => run(async () => { await api.put(`${base}/winner`, { pitchId: null }); await refresh(); }, { success: 'Winner cleared.' });
   const makeQuest = () => run(async () => { const r = await api.post(`${base}/make-quest`); await refresh(); return r; },
-    { success: 'Plan created. Next: confirm a date on the Plans tab.' });
+    { success: 'Side Quest created. Next: pick dates on its card.' });
   const del = () => {
-    if (!window.confirm(`Delete the vote "${round.title}" and all its pitches and ballots?`)) return;
-    run(async () => { await api.del(base); reloadBoard(); nav(`/g/${groupId}/votes`); }, { success: 'Vote deleted.' });
+    if (!window.confirm(`Delete the Council "${round.title}" and all its options and votes?`)) return;
+    run(async () => { await api.del(base); reloadBoard(); nav(`/g/${groupId}/side-quests`); }, { success: 'Council deleted.' });
   };
 
   return (
     <main id="main" tabIndex={-1} className="page round-page">
-      <p><Link to={`/g/${groupId}/votes`}>← All votes</Link></p>
+      <p><Link to={`/g/${groupId}/side-quests`}>← Side Quests</Link></p>
       <header className="page-head">
         <div>
-          <p className="eyebrow">{PITCH_TYPES[round.pitchType].label} vote · {round.limitMode === 'one_each' ? 'one pitch each' : 'unlimited pitches'}</p>
+          <p className="eyebrow">Council{isQuick ? '' : ` · ${PITCH_TYPES[round.pitchType].label} pitches`}</p>
           <h1>{round.title}</h1>
           {round.description && <p className="lede">{round.description}</p>}
           <ul className="meta">
             <li><Badge tone={round.status === 'open' ? 'green' : 'dark'}>{round.status === 'open' ? 'Voting open' : 'Voting closed'}</Badge></li>
-            <li>{plural(published.length, 'pitch', 'pitches')}</li>
-            <li>{plural(round.ballotCount, 'ballot')} cast</li>
+            <li>{plural(published.length, 'option')}</li>
+            <li>{plural(round.ballotCount, 'vote')} cast</li>
             {round.deadline && <li>Suggested deadline: {fmtDate(round.deadline, { year: 'numeric' })} <span className="muted">(informational; voting stays open until an organizer closes it)</span></li>}
           </ul>
         </div>
@@ -126,15 +130,15 @@ export default function RoundPage() {
         <section className="card panel organizer-panel" aria-labelledby="decide-h">
           <h2 id="decide-h" className="h-sm">Decision</h2>
           {round.winner ? (
-            <p>Winner chosen: <strong>{round.winner.title}</strong>{round.questId && <> · <Link to={`/g/${groupId}/plans#q-${round.questId}`}>now a plan</Link></>}</p>
-          ) : <p className="muted">No winner chosen yet. {isOrganizer ? 'Review the results, then choose a winner on a pitch card.' : 'An organizer will choose after reviewing the results.'}</p>}
+            <p>Locked in: <strong>{round.winner.title}</strong>{round.questId && <> · <Link to={`/g/${groupId}/side-quests#q-${round.questId}`}>now a Side Quest</Link></>}</p>
+          ) : <p className="muted">No winner chosen yet. {isOrganizer ? 'Review the results, then choose the winner on an option.' : 'An organizer will choose after reviewing the results.'}</p>}
           {isOrganizer && (
             <div className="actions wrap">
               {round.status === 'open'
                 ? <AsyncButton className="btn btn-secondary" pending={pending} onClick={() => setStatus('closed')}>Close voting</AsyncButton>
                 : <AsyncButton className="btn btn-secondary" pending={pending} onClick={() => setStatus('open')}>Reopen voting</AsyncButton>}
               {round.winner && !round.questId && <>
-                <AsyncButton pending={pending} onClick={makeQuest} pendingText="Creating…">Make it a plan</AsyncButton>
+                <AsyncButton pending={pending} onClick={makeQuest} pendingText="Creating…">Make it a Side Quest</AsyncButton>
                 <button type="button" className="btn btn-ghost" disabled={pending} onClick={clearWinner}>Clear winner</button>
               </>}
             </div>
@@ -145,10 +149,13 @@ export default function RoundPage() {
       <div className="round-grid">
         <section aria-labelledby="pitches-h" className="board-section">
           <div className="section-head">
-            <h2 id="pitches-h">Pitches</h2>
-            {canPitch && <Link className="btn btn-primary" to={`/g/${groupId}/rounds/${round.id}/pitches/new`}>Write a pitch</Link>}
+            <h2 id="pitches-h">Options</h2>
+            {canPitch && !isQuick && <Link className="btn btn-primary" to={`/g/${groupId}/rounds/${round.id}/pitches/new`}>Write a pitch</Link>}
           </div>
-          {round.status === 'open' && !canPitch && <p className="muted small">This round allows one pitch each, and you have yours.</p>}
+          {round.status === 'open' && !canPitch && <p className="muted small">This Council allows one pitch each, and you have yours.</p>}
+          {isQuick && round.status === 'open' && !round.winner && (adding
+            ? <AddOptionForm roundId={round.id} onAdded={async () => { setAdding(false); await refresh(); }} onCancel={() => setAdding(false)} />
+            : <p><button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(true)}>+ Add an alternative</button></p>)}
           {drafts.length > 0 && (
             <div className="drafts" aria-label="Your drafts">
               <p className="small"><Lock /> <strong>Your drafts</strong> are visible only to you until you publish them.</p>
@@ -157,12 +164,12 @@ export default function RoundPage() {
           )}
           {published.length ? (
             <div className="cards">{published.map((p) => <PitchCard key={p.id} pitch={p} round={round} onPickWinner={pickWinner} picking={pending} />)}</div>
-          ) : <Empty title="No published pitches yet">{round.status === 'open' ? 'Be the first to pitch a fully planned idea.' : 'This vote closed without pitches.'}</Empty>}
+          ) : <Empty title="No options yet">{round.status === 'open' ? 'Add the first option.' : 'This Council closed without options.'}</Empty>}
         </section>
 
         <div className="stack">
           <section className="card panel" aria-labelledby="ballot-h">
-            <h2 id="ballot-h" className="h-sm">Rank the pitches</h2>
+            <h2 id="ballot-h" className="h-sm">Your vote</h2>
             <RankBallot roundId={round.id} pitches={published} myBallot={myBallot} open={round.status === 'open'} onSaved={refresh} />
           </section>
           <section className="card panel" aria-labelledby="results-h" aria-busy={loading || undefined}>
@@ -171,8 +178,8 @@ export default function RoundPage() {
           </section>
           {(isOrganizer || round.author.id === me.id) && (
             <p className="small">
-              <Link to={`/g/${groupId}/rounds/${round.id}/edit`}>Edit vote details</Link>{' · '}
-              <button type="button" className="btn-link small danger" onClick={del} disabled={pending}>Delete vote</button>
+              <Link to={`/g/${groupId}/rounds/${round.id}/edit`}>Edit Council details</Link>{' · '}
+              <button type="button" className="btn-link small danger" onClick={del} disabled={pending}>Delete Council</button>
             </p>
           )}
         </div>

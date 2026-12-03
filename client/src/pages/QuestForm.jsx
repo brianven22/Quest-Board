@@ -14,7 +14,7 @@ export default function QuestForm() {
   const nav = useNavigate();
   const existing = useResource(questId ? `/groups/${groupId}/quests/${questId}` : null);
   const [kind, setKind] = useState(params.get('kind') === 'log' ? 'log' : 'side');
-  const [f, setF] = useState({ title: '', location: '', details: '' });
+  const [f, setF] = useState({ title: params.get('title') || '', location: params.get('location') || '', details: params.get('details') || '' });
   const [dates, setDates] = useState([]);
   const [errors, setErrors] = useState({});
   const [msg, setMsg] = useState('');
@@ -30,7 +30,7 @@ export default function QuestForm() {
   if (questId && !existing.data) return <main id="main" tabIndex={-1} className="page"><LoadingBlock /></main>;
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const back = `/g/${groupId}/plans`;
+  const back = `/g/${groupId}/${kind === 'log' ? 'quest-log' : 'side-quests'}`;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -43,7 +43,7 @@ export default function QuestForm() {
       () => (questId
         ? api.patch(`/groups/${groupId}/quests/${questId}`, f)
         : api.post(`/groups/${groupId}/quests`, { ...f, kind, dates: kind === 'side' ? dates.map((d) => ({ start: d.start, end: d.end || null })) : [] }, { key: key.current })),
-      { success: questId ? 'Saved.' : kind === 'side' ? 'Plan added.' : 'Added to Someday.', onError: (x) => { setErrors(x.fields); setMsg(x.message); } },
+      { success: questId ? 'Saved.' : kind === 'side' ? 'Side Quest added.' : 'Added to the Quest Log.', onError: (x) => { setErrors(x.fields); setMsg(x.message); } },
     );
     if (out) { await reloadBoard(); nav(back); }
   };
@@ -51,14 +51,14 @@ export default function QuestForm() {
   return (
     <main id="main" tabIndex={-1} className="page narrow">
       <p><Link to={back}>← Back</Link></p>
-      <h1>{questId ? `Edit ${kind === 'side' ? 'plan' : 'someday idea'}` : kind === 'side' ? 'Add a plan' : 'Add a someday idea'}</h1>
+      <h1>{questId ? `Edit ${kind === 'side' ? 'Side Quest' : 'Quest Log idea'}` : kind === 'side' ? 'New Side Quest' : 'Add to the Quest Log'}</h1>
       <form className="card panel form" onSubmit={submit} noValidate>
         <ErrorSummary message={msg} fields={errors} labels={LABELS} />
         {!questId && (
           <fieldset className="choice">
             <legend>Type</legend>
-            <label className="choice-opt"><input type="radio" name="kind" value="side" checked={kind === 'side'} onChange={() => setKind('side')} /> <span><strong>Plan</strong><span className="muted small"> · an outing or gathering with dates</span></span></label>
-            <label className="choice-opt"><input type="radio" name="kind" value="log" checked={kind === 'log'} onChange={() => setKind('log')} /> <span><strong>Someday idea</strong><span className="muted small"> · no dates needed</span></span></label>
+            <label className="choice-opt"><input type="radio" name="kind" value="side" checked={kind === 'side'} onChange={() => setKind('side')} /> <span><strong>Side Quest</strong><span className="muted small"> · an outing or gathering with dates</span></span></label>
+            <label className="choice-opt"><input type="radio" name="kind" value="log" checked={kind === 'log'} onChange={() => setKind('log')} /> <span><strong>Quest Log</strong><span className="muted small"> · a someday idea, no dates needed</span></span></label>
           </fieldset>
         )}
         <Field label="Title" required value={f.title} onChange={set('title')} error={errors.title} maxLength={120} />
@@ -81,7 +81,7 @@ export default function QuestForm() {
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDates((xs) => [...xs, { start: '', end: '' }])}>+ Add a candidate date</button>
           </fieldset>
         )}
-        {kind === 'side' && questId && <p className="muted small">Manage suggested dates in the date poll on the plan’s card.</p>}
+        {kind === 'side' && questId && <p className="muted small">Manage suggested dates in the date poll on the Side Quest’s card.</p>}
 
         <div className="actions">
           <AsyncButton type="submit" pending={pending}>{questId ? 'Save changes' : 'Add quest'}</AsyncButton>

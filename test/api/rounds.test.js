@@ -57,7 +57,7 @@ test('pitch details are validated per round type', async () => {
 
   const out = await org.post(`${g}/rounds`, { title: 'Friday', pitchType: 'outing', limitMode: 'unlimited' });
   const op = `${g}/rounds/${out.body.id}`;
-  assert.equal((await org.post(`${op}/pitches`, { title: 'Thai', body: 'Yum', details: {} })).body.fields.place, 'Place is required.');
+  assert.equal((await org.post(`${op}/pitches`, { title: 'Thai', body: 'Yum', details: {} })).status, 201, 'place is optional for outings');
   assert.equal((await org.post(`${op}/pitches`, { title: 'Thai', body: 'Yum', details: { place: 'Sukho', priceLevel: 2, date: '2027-01-08', time: '19:30' } })).status, 201);
 });
 

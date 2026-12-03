@@ -94,7 +94,7 @@ export const pitchDetails = {
   }).strict().refine((d) => !d.startDate || !d.endDate || d.endDate >= d.startDate,
     { message: 'End date must be on or after the start date.', path: ['endDate'] }),
   outing: z.object({
-    place: reqStr(120, 'Place'),
+    place: optStr(120),
     address: optStr(300),
     date: optDate,
     time: z.preprocess((v) => (v === '' || v == null ? '' : v),
@@ -108,6 +108,20 @@ export const pitchDetails = {
   }).strict(),
   custom: z.object({ ...common }).strict(),
 };
+
+/** A Council option: short on purpose. Only the title is required. */
+export const councilOption = z.object({
+  title: reqStr(120, 'Option'),
+  where: optStr(200),
+  date: optDate,
+  time: z.preprocess((v) => (v === '' || v == null ? '' : v),
+    z.union([z.literal(''), z.string().regex(/^\d{2}:\d{2}$/, 'Use a time like 19:30.')])).default(''),
+  cost: z.preprocess((v) => (v === '' || v == null ? null : v),
+    z.coerce.number({ invalid_type_error: 'Enter a number.' }).min(0, 'Cost cannot be negative.').max(100000).nullable()).default(null),
+  currency: z.preprocess((v) => (v === '' || v == null ? 'USD' : v), currency).default('USD'),
+  notes: optStr(1000),
+  link: optUrl,
+}).strict();
 
 export const pitchBase = z.object({
   title: reqStr(120, 'Title'),
@@ -145,16 +159,25 @@ export const schemas = {
   dateRange: z.object({ start: dateStr, end: optDate }).transform((d) => ({ start: d.start, end: d.end ?? d.start }))
     .refine((d) => d.end >= d.start, { message: 'End date must be on or after the start date.', path: ['end'] }),
   quest: z.object({
-    kind: z.enum(['side', 'log']),
+    kind: z.enum(['main', 'side', 'log'], { errorMap: () => ({ message: 'Choose Main Quest, Side Quest or Quest Log.' }) }),
     title: reqStr(120, 'Title'),
     location: optStr(200),
     details: optStr(5000),
     dates: z.array(z.any()).max(20).default([]),
+    trip: z.record(z.any()).optional(),
   }),
   questEdit: z.object({
     title: reqStr(120, 'Title'),
     location: optStr(200),
     details: optStr(5000),
+    trip: z.record(z.any()).optional(),
+  }),
+  setMain: z.object({ isMain: z.boolean() }),
+  council: z.object({
+    question: reqStr(120, 'Question'),
+    details: optStr(2000),
+    options: z.array(z.any(), { invalid_type_error: 'Add at least one option.' })
+      .min(1, 'Add at least one option.').max(6, 'A Council can have up to 6 options.'),
   }),
   availability: z.object({ optionIds: z.array(z.string().min(1)).max(50) }),
   confirm: z.object({ optionId: z.string().min(1).nullable() }),

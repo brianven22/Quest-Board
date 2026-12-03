@@ -38,14 +38,14 @@ export default function RankBallot({ roundId, pitches, myBallot, open, onSaved }
     await onSaved();
   }, { success: ranking.length ? 'Your ranking is saved. Only you can see it.' : 'Your ballot was cleared.' });
 
-  if (!pitches.length) return <p className="muted">No published pitches to rank yet.</p>;
+  if (!pitches.length) return <p className="muted">No options to rank yet.</p>;
 
   return (
     <div className="ballot">
-      <p className="muted small"><Lock /> Your ballot is private. The group sees totals only, never how you ranked.</p>
+      <p className="muted small"><Lock /> Your ranking is private. The group sees totals only, never how you ranked.</p>
       <div className="sr-only" aria-live="polite">{announce}</div>
       <h3 className="h-sm">Your ranking</h3>
-      {ranking.length === 0 && <p className="muted small">Add pitches below in your order of preference. You can leave pitches unranked.</p>}
+      {ranking.length === 0 && <p className="muted small">Add options below in your order of preference. You can leave some unranked.</p>}
       <ol className="rank-list">
         {ranking.map((id, i) => (
           <li key={id} className="rank-item">

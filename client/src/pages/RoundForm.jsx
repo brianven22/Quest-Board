@@ -49,7 +49,7 @@ export default function RoundForm() {
 
   return (
     <main id="main" tabIndex={-1} className="page narrow">
-      <p><Link to={roundId ? `/g/${groupId}/rounds/${roundId}` : `/g/${groupId}/votes`}>← Back</Link></p>
+      <p><Link to={roundId ? `/g/${groupId}/rounds/${roundId}` : `/g/${groupId}/side-quests`}>← Back</Link></p>
       <h1>{roundId ? 'Edit vote' : 'Start a vote'}</h1>
       <form className="card panel form" onSubmit={submit} noValidate>
         <ErrorSummary message={msg} fields={errors} labels={LABELS} />
@@ -85,7 +85,7 @@ export default function RoundForm() {
         <Field label="Suggested deadline" type="date" hint="Informational only. Voting stays open until an organizer closes it." value={f.deadline} onChange={set('deadline')} error={errors.deadline} />
         <div className="actions">
           <AsyncButton type="submit" pending={pending}>{roundId ? 'Save vote' : 'Start vote'}</AsyncButton>
-          <Link className="btn btn-ghost" to={roundId ? `/g/${groupId}/rounds/${roundId}` : `/g/${groupId}/votes`}>Cancel</Link>
+          <Link className="btn btn-ghost" to={roundId ? `/g/${groupId}/rounds/${roundId}` : `/g/${groupId}/side-quests`}>Cancel</Link>
         </div>
       </form>
     </main>

@@ -118,7 +118,21 @@ export function ensureSampleGroup(db) {
     }
     quest('log', 'Learn to make fresh pasta together', '', 'A cooking-class night or a self-taught disaster. Either works.', m.tobin);
 
-    db.run('UPDATE groups SET main_quest_id = ? WHERE id = ?', picnic, gid);
+    // --- Main Quest (the all-out trip) ---
+    const mq = newId();
+    db.run(`INSERT INTO quests (id, group_id, kind, is_main, title, location, details, details_json, author_id, created_at, updated_at)
+      VALUES (?,?, 'side', 1, ?,?,?,?,?,?,?)`, mq, gid, 'Lighthouse Isles summer escape', 'Lighthouse Isles (fictional)',
+    'A week hopping between three (fictional) islands by ferry: lighthouses, tide pools, and one very long beach dinner.',
+    JSON.stringify({
+      pitchType: 'trip', destination: 'Lighthouse Isles (fictional)', startDate: day(200), endDate: day(206), nights: 6,
+      activities: ['Lighthouse climb at dawn', 'Kayak to the seal rocks', 'Long-table beach dinner'],
+      housing: 'Two cottages on the main island, five minutes from the ferry.', housingUrl: '',
+      gettingThere: 'Train to the harbor town, then a 40-minute ferry.',
+      itinerary: [{ label: 'Day 1', plan: 'Ferry over, settle in' }, { label: 'Days 2–5', plan: 'Island hopping' }, { label: 'Day 6', plan: 'Beach dinner' }],
+      costs: [{ label: 'Cottages', amount: 380, currency: 'USD', basis: 'per_person' }, { label: 'Ferry passes', amount: 60, currency: 'USD', basis: 'per_person' }],
+      links: [], notes: 'Prices are rough guesses for planning only.',
+    }), m.wren, t, t);
+    dateOpt(mq, day(200), day(206));
 
     // --- Social ---
     for (const [who, kind] of [[m.wren, 'like'], [m.ila, 'like'], [m.bram, 'dislike']]) {
@@ -139,7 +153,7 @@ export function ensureSampleGroup(db) {
     }
 
     activity(m.wren, 'Wren Ashby started the group.');
-    activity(m.wren, 'Wren Ashby started a vote: "Next summer\'s big trip".');
+    activity(m.wren, 'Wren Ashby called a Council: "Next summer\'s big trip".');
     activity(m.wren, 'Wren Ashby confirmed "Lantern picnic in Hollow Park".');
     return true;
   });

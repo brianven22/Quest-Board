@@ -69,7 +69,7 @@ function MonthGrid({ quests }) {
                         {items.map(({ q, state }) => (
                           <li key={q.id + state}>
                             <a href={`#q-${q.id}`} className={`cal-chip cal-${state}`}>
-                              {q.isMainQuest && <Pin />}{q.title}
+                              {q.isMain && <Pin />}{q.title}
                               <span className="cal-state">{STATE_LABEL[state]}</span>
                             </a>
                           </li>
@@ -114,12 +114,12 @@ export default function CalendarPage() {
       <div className="calendar-layout">
         <MonthGrid quests={board.quests} />
         <div className="agenda">
-          {group('cal-up', 'Upcoming · Confirmed', null, upcoming, 'No confirmed plans coming up.')}
+          {group('cal-up', 'Upcoming · Confirmed', null, upcoming, 'Nothing confirmed coming up.')}
           {group('cal-prop', 'Proposed', 'Candidate dates are still being polled.', proposed, 'Nothing waiting on a date.')}
           {group('cal-un', 'Unscheduled', 'No candidate dates yet.', unscheduled, 'Everything has at least one date.')}
           {past.length > 0 && (
             <details className="closed-rounds">
-              <summary>Past plans ({past.length})</summary>
+              <summary>Past quests ({past.length})</summary>
               <div className="cards">{past.map((q) => <QuestCard key={q.id} quest={q} onChanged={reload} />)}</div>
             </details>
           )}

@@ -97,15 +97,50 @@ test('quest log uses Interested / Not for me', async () => {
   assert.equal(q.state, null);
 });
 
-test('main quest pin: organizer only, side quests only', async () => {
+test('move a quest between Main and Side: organizer only, never a Quest Log entry', async () => {
   const { app } = setup();
   const { org, others: [a], g } = await groupWith(app, 1);
   const side = await sideQuest(org, g, []);
   const log = (await org.post(`${g}/quests`, { kind: 'log', title: 'Idea' })).body.id;
-  assert.equal((await a.put(`${g}/main-quest`, { questId: side })).status, 403);
-  assert.equal((await org.put(`${g}/main-quest`, { questId: log })).status, 404);
-  assert.equal((await org.put(`${g}/main-quest`, { questId: side })).status, 200);
-  const board = (await a.get(g)).body;
-  assert.equal(board.group.mainQuestId, side);
-  assert.equal(board.quests.find((q) => q.id === side).isMainQuest, true);
+  assert.equal((await a.put(`${g}/quests/${side}/main`, { isMain: true })).status, 403);
+  assert.equal((await org.put(`${g}/quests/${log}/main`, { isMain: true })).status, 400);
+  assert.equal((await org.put(`${g}/quests/${side}/main`, { isMain: true })).status, 200);
+  assert.equal((await a.get(`${g}/quests/${side}`)).body.quest.isMain, true);
+  assert.equal((await org.put(`${g}/quests/${side}/main`, { isMain: false })).status, 200);
+  assert.equal((await a.get(`${g}/quests/${side}`)).body.quest.isMain, false);
+});
+
+test('Main Quest: full trip form, validated; its dates become a candidate an organizer confirms', async () => {
+  const { app } = setup();
+  const { org, others: [a], g } = await groupWith(app, 1);
+  const bad = await a.post(`${g}/quests`, { kind: 'main', title: 'Big trip', trip: {} });
+  assert.equal(bad.status, 400);
+  assert.ok(bad.body.fields['trip.destination']);
+  const badDates = await a.post(`${g}/quests`, { kind: 'main', title: 'Big trip', trip: { destination: 'X', startDate: '2027-07-10', endDate: '2027-07-01' } });
+  assert.ok(badDates.body.fields['trip.endDate']);
+
+  const r = await a.post(`${g}/quests`, {
+    kind: 'main', title: 'Ski week', details: 'Powder and a cabin', trip: {
+      destination: 'Frost Ridge', startDate: '2027-02-14', endDate: '2027-02-20', nights: 6,
+      activities: ['Ski'], housing: 'Cabin', itinerary: [{ label: 'Day 1', plan: 'Arrive' }],
+      costs: [{ label: 'Cabin', amount: 450, currency: 'usd', basis: 'per_person' }],
+    },
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const q = (await org.get(`${g}/quests/${r.body.id}`)).body.quest;
+  assert.equal(q.isMain, true);
+  assert.equal(q.kind, 'side');
+  assert.equal(q.location, 'Frost Ridge');
+  assert.equal(q.state, 'proposed', 'dates are only a candidate');
+  assert.deepEqual(q.dateOptions.map((o) => [o.start, o.end]), [['2027-02-14', '2027-02-20']]);
+  assert.equal(q.pitchDetails.costs[0].currency, 'USD');
+  assert.deepEqual(q.pitchDetails.activities, ['Ski']);
+
+  // Edit the trip details.
+  const upd = await a.patch(`${g}/quests/${r.body.id}`, { title: 'Ski week!', details: 'x', trip: { destination: 'Frost Ridge North' } });
+  assert.equal(upd.status, 200);
+  assert.equal((await org.get(`${g}/quests/${r.body.id}`)).body.quest.location, 'Frost Ridge North');
+  // Several Main Quests are allowed.
+  assert.equal((await org.post(`${g}/quests`, { kind: 'main', title: 'Beach', trip: { destination: 'Gull Bay' } })).status, 201);
+  assert.equal((await org.get(g)).body.quests.filter((x) => x.isMain).length, 2);
 });

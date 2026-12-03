@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { newId, now } from '../db.js';
 import { requireOrganizer } from '../auth.js';
-import { parse, schemas, HttpError } from '../validate.js';
+import { parse, schemas, pitchDetails, HttpError } from '../validate.js';
 import { members, questView } from '../views.js';
 import { logActivity } from './util.js';
 
@@ -16,7 +16,7 @@ export function questRoutes(db) {
     return q;
   };
   const requireSide = (q) => {
-    if (q.kind !== 'side') throw new HttpError(400, 'Someday ideas do not have dates.');
+    if (q.kind !== 'side') throw new HttpError(400, 'Quest Log entries do not have dates.');
   };
   const parseDates = (list) => list.map((d, i) => {
     try { return parse(schemas.dateRange, d); } catch (e) {
@@ -25,24 +25,41 @@ export function questRoutes(db) {
     }
   });
 
+  /** Validates a Main Quest's trip details; field errors come back as trip.<field>. */
+  const parseTrip = (trip) => {
+    try { return parse(pitchDetails.trip, trip ?? {}); } catch (e) {
+      const fields = Object.fromEntries(Object.entries(e.extra?.fields ?? {}).map(([k, v]) => [`trip.${k}`, v]));
+      throw new HttpError(400, 'Some fields need attention.', { fields });
+    }
+  };
+
   r.get('/quests/:questId', (req, res) => {
     const q = loadQuest(req);
-    res.json({ quest: questView(db, q, req.me.id, members(db, req.group.id), req.group.main_quest_id) });
+    res.json({ quest: questView(db, q, req.me.id, members(db, req.group.id)) });
   });
 
   r.post('/quests', (req, res) => {
     const body = parse(schemas.quest, req.body);
-    if (body.kind === 'log' && body.dates.length) throw new HttpError(400, 'Someday ideas are date-free. Add a plan to use dates.');
+    if (body.kind === 'log' && body.dates.length) throw new HttpError(400, 'Quest Log entries are date-free. Add a Side Quest to use dates.');
+    const isMain = body.kind === 'main';
+    const trip = isMain ? parseTrip(body.trip) : null;
     const dates = parseDates(body.dates);
+    // A Main Quest's trip dates become one candidate date. An organizer still confirms it.
+    if (trip?.startDate && !dates.some((d) => d.start === trip.startDate)) {
+      dates.push({ start: trip.startDate, end: trip.endDate && trip.endDate >= trip.startDate ? trip.endDate : trip.startDate });
+    }
     const id = newId();
     const t = now();
     db.tx(() => {
-      db.run(`INSERT INTO quests (id, group_id, kind, title, location, details, author_id, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?)`, id, req.group.id, body.kind, body.title, body.location, body.details, req.me.id, t, t);
+      db.run(`INSERT INTO quests (id, group_id, kind, is_main, title, location, details, details_json, author_id, created_at, updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`, id, req.group.id, isMain ? 'side' : body.kind, isMain ? 1 : 0, body.title,
+      trip ? trip.destination : body.location, body.details, trip ? JSON.stringify({ pitchType: 'trip', ...trip }) : null, req.me.id, t, t);
       for (const d of dates) db.run('INSERT INTO date_options (id, quest_id, start_date, end_date) VALUES (?,?,?,?)', newId(), id, d.start, d.end);
-      logActivity(db, req.group.id, req.me.id, body.kind === 'side'
-        ? `${req.me.display_name} added a plan: "${body.title}".`
-        : `${req.me.display_name} added "${body.title}" to Someday.`);
+      logActivity(db, req.group.id, req.me.id, isMain
+        ? `${req.me.display_name} added a Main Quest: "${body.title}".`
+        : body.kind === 'side'
+          ? `${req.me.display_name} added a Side Quest: "${body.title}".`
+          : `${req.me.display_name} added "${body.title}" to the Quest Log.`);
     });
     res.status(201).json({ id });
   });
@@ -50,7 +67,26 @@ export function questRoutes(db) {
   r.patch('/quests/:questId', (req, res) => {
     const q = loadQuest(req);
     const body = parse(schemas.questEdit, req.body);
-    db.run('UPDATE quests SET title = ?, location = ?, details = ?, updated_at = ? WHERE id = ?', body.title, body.location, body.details, now(), q.id);
+    if (q.is_main && body.trip) {
+      const trip = parseTrip(body.trip);
+      db.run('UPDATE quests SET title = ?, location = ?, details = ?, details_json = ?, updated_at = ? WHERE id = ?',
+        body.title, trip.destination, body.details, JSON.stringify({ pitchType: 'trip', ...trip }), now(), q.id);
+    } else {
+      db.run('UPDATE quests SET title = ?, location = ?, details = ?, updated_at = ? WHERE id = ?', body.title, body.location, body.details, now(), q.id);
+    }
+    res.json({ ok: true });
+  });
+
+  /** Organizer moves a quest between Main Quests and Side Quests. */
+  r.put('/quests/:questId/main', (req, res) => {
+    requireOrganizer(req, 'move quests between Main and Side Quests');
+    const q = loadQuest(req);
+    requireSide(q);
+    const { isMain } = parse(schemas.setMain, req.body);
+    db.tx(() => {
+      db.run('UPDATE quests SET is_main = ?, updated_at = ? WHERE id = ?', isMain ? 1 : 0, now(), q.id);
+      logActivity(db, req.group.id, req.me.id, `${req.me.display_name} moved "${q.title}" to ${isMain ? 'Main Quests' : 'Side Quests'}.`);
+    });
     res.json({ ok: true });
   });
 
@@ -60,7 +96,6 @@ export function questRoutes(db) {
     db.tx(() => {
       db.run('DELETE FROM reactions WHERE target_type = ? AND target_id = ?', 'quest', q.id);
       db.run('DELETE FROM comments WHERE target_type = ? AND target_id = ?', 'quest', q.id);
-      db.run('UPDATE groups SET main_quest_id = NULL WHERE id = ? AND main_quest_id = ?', req.group.id, q.id);
       db.run('UPDATE rounds SET quest_id = NULL WHERE quest_id = ?', q.id);
       db.run('DELETE FROM quests WHERE id = ?', q.id);
       logActivity(db, req.group.id, req.me.id, `${req.me.display_name} removed "${q.title}".`);
@@ -82,7 +117,7 @@ export function questRoutes(db) {
 
   r.delete('/quests/:questId/dates/:optionId', (req, res) => {
     const q = loadQuest(req);
-    if (req.me.role !== 'organizer' && req.me.id !== q.author_id) throw new HttpError(403, 'Only the plan’s creator or an organizer can remove a date.');
+    if (req.me.role !== 'organizer' && req.me.id !== q.author_id) throw new HttpError(403, 'Only the quest’s creator or an organizer can remove a date.');
     if (q.confirmed_option_id === req.params.optionId) throw new HttpError(409, 'Unconfirm this date before removing it.');
     const r2 = db.run('DELETE FROM date_options WHERE id = ? AND quest_id = ?', req.params.optionId, q.id);
     if (!r2.changes) throw new HttpError(404, 'That date is not in this poll.');

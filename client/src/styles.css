@@ -337,7 +337,7 @@ legend { padding: 0 6px; font-family: var(--font-display); color: var(--forest-2
 @media (max-width: 680px) {
   .tabs-top { display: none; }
   .tabs-bottom {
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 0;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     background: var(--forest-2); border-top: 3px solid var(--rust);
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
@@ -502,4 +502,62 @@ article.flash { animation: flash 1.6s ease-out; }
 @media (max-width: 680px) {
   .tabstrip { display: none; }
   .topbar { border-bottom: 3px solid var(--rust); }
+}
+
+/* ---------- Main Quests / Side Quests / Councils ---------- */
+.create-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
+.create-btn { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--radius); text-decoration: none; border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow); color: var(--ink); min-height: 64px; }
+.create-btn:hover { border-color: var(--forest); color: var(--ink); transform: translateY(-1px); }
+.create-title { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; color: var(--forest-2); }
+.create-sub { font-size: .88rem; color: var(--ink-2); }
+.create-main { background: var(--forest-2); border-color: var(--forest-2); }
+.create-main .create-title { color: #fff; }
+.create-main .create-sub { color: #d6e2d6; }
+.create-main:hover { background: var(--forest); }
+.create-council { border-left: 4px solid var(--rust); }
+@media (prefers-reduced-motion: reduce) { .create-btn:hover { transform: none; } }
+
+.main-strip { margin-bottom: 24px; }
+.eyebrow-h { font-family: var(--font-body); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--rust); display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.main-strip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.main-chip { display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--radius); background: linear-gradient(135deg, var(--forest-2), var(--forest)); color: #f6efdf; text-decoration: none; border: 2px solid var(--gold-tint); }
+.main-chip:hover { color: #fff; }
+.main-chip-title { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: #fff; }
+.main-chip-meta { font-size: .9rem; color: #d6e2d6; }
+.main-list { display: grid; gap: 18px; }
+.main-list .quest-card { padding: 20px 22px; }
+.main-list .quest-card .card-title { font-size: 1.45rem; }
+.trip-plan > summary { font-size: 1rem; }
+
+.council-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.council-card { padding: 16px; display: grid; gap: 10px; border-top: 4px solid var(--rust); }
+.council-card.is-closed { border-top-color: var(--line-strong); opacity: .92; }
+.council-eyebrow { display: block; font-family: var(--font-body); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--rust); }
+.council-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.council-option { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.co-main { display: grid; gap: 3px; min-width: 0; }
+.co-title { font-weight: 700; color: var(--forest-2); overflow-wrap: anywhere; }
+.co-facts { font-size: .88rem; }
+.co-facts svg { width: 13px; height: 13px; }
+.co-notes { font-size: .92rem; overflow-wrap: anywhere; }
+.co-side { display: grid; gap: 6px; justify-items: end; flex: none; }
+.co-count { font-size: .9rem; color: var(--ink-2); white-space: nowrap; }
+.co-count strong { font-size: 1.2rem; color: var(--forest-2); }
+.im-in { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.im-in-btn { min-width: 140px; font-size: 1.05rem; }
+.council-ballot { background: var(--parchment-2); border-radius: 8px; padding: 10px 12px; }
+.council-ballot .ballot > .muted:first-child { display: none; }
+.add-option { border: 1px dashed var(--line-strong); border-radius: 8px; padding: 10px 12px; background: #fffdf7; }
+.councils { margin-bottom: 28px; }
+.log-item { display: grid; gap: 8px; align-content: start; }
+.log-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.row > .w-date { flex: 0 1 170px; }
+
+@media (max-width: 680px) {
+  .create-row { grid-template-columns: 1fr; gap: 8px; }
+  .create-btn { min-height: 52px; padding: 10px 14px; }
+  .tabs-bottom .tab { font-size: .64rem; line-height: 1.1; text-align: center; padding: 6px 1px; }
+  .tabs-bottom .tab-icon { width: 20px; height: 20px; }
+  .council-option { flex-direction: column; }
+  .co-side { justify-items: start; grid-auto-flow: column; align-items: center; }
 }

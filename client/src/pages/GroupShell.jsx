@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useResource, LoadingBlock, ErrorBlock, useAction, Badge, AsyncButton } from '../components/ui.jsx';
 import { GroupContext, useGroup } from '../components/GroupContext.jsx';
-import { Flag, Home, Ballot, MapPin, Calendar, Coins } from '../components/icons.jsx';
+import { Flag, Home, Pin, MapPin, Book, Calendar, Coins } from '../components/icons.jsx';
 
 export default function GroupShell() {
   const { groupId } = useParams();
@@ -62,8 +62,9 @@ export default function GroupShell() {
 
 const TABS = [
   ['', 'For you', Home, true],
-  ['/votes', 'Votes', Ballot],
-  ['/plans', 'Plans', MapPin],
+  ['/main', 'Main Quests', Pin],
+  ['/side-quests', 'Side Quests', MapPin],
+  ['/quest-log', 'Quest Log', Book],
   ['/calendar', 'Calendar', Calendar],
   ['/money', 'Money', Coins],
 ];

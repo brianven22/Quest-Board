@@ -45,24 +45,6 @@ export function RoundCard({ round }) {
   );
 }
 
-export function MainQuestBanner({ quest }) {
-  const { groupId } = useGroup();
-  if (!quest) return null;
-  const going = quest.rsvp.going?.length ?? 0;
-  return (
-    <section className="main-quest" aria-labelledby="mq-h">
-      <p className="eyebrow"><Pin /> The Big Trip</p>
-      <h2 id="mq-h">{quest.title}</h2>
-      <ul className="meta">
-        {quest.confirmed ? <li><Calendar /> {fmtRange(quest.confirmed.start, quest.confirmed.end)}</li> : <li><Calendar /> Date not confirmed yet</li>}
-        {quest.location && <li><MapPin /> {quest.location}</li>}
-        {quest.confirmed && <li>{going} going</li>}
-      </ul>
-      <Link className="btn-link" to={`/g/${groupId}/plans#q-${quest.id}`}>See the plan</Link>
-    </section>
-  );
-}
-
 export function MemberList({ members, onChanged }) {
   const { groupId, isOrganizer } = useGroup();
   const [run, pending] = useAction();
@@ -97,7 +79,7 @@ export function ActivityFeed({ items }) {
             <li key={a.id}><span>{a.summary}</span> <time className="muted small" dateTime={a.at}>{relTime(a.at)}</time></li>
           ))}
         </ol>
-      ) : <Empty title="Nothing yet">Activity shows up here as the group plans.</Empty>}
+      ) : <Empty title="Nothing yet">Activity shows up here as the group makes plans.</Empty>}
       <p className="muted small">Ballots and date-poll picks are never shown here.</p>
     </section>
   );

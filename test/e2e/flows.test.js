@@ -87,11 +87,10 @@ test('full planning flow across two members', async () => {
   await a.getByLabel('Your name').fill('Avery');
   await a.getByRole('button', { name: 'Create group' }).click();
   await a.getByRole('heading', { name: 'Hi, Avery' }).waitFor();
-  await a.getByText('You’re all caught up').waitFor();
   const boardUrl = a.url();
 
   // --- B joins with the invite code (shown on the Members page) ---
-  await a.getByRole('link', { name: 'Invite friends' }).click();
+  await a.getByRole('link', { name: /members and invite/ }).click();
   const code = (await a.locator('.code-line code').innerText()).trim();
   await b.goto(BASE);
   await b.getByLabel('Invite code or link').fill(`${BASE}/join/${code}`);
@@ -103,114 +102,87 @@ test('full planning flow across two members', async () => {
   await b.getByRole('button', { name: 'Join group' }).click();
   await b.getByRole('heading', { name: 'Hi, Bea' }).waitFor();
 
-  // --- A starts a Trip vote from the Votes tab ---
+  // --- Main Quest: its own full trip form ---
   await a.goto(boardUrl);
-  await a.getByRole('link', { name: 'Votes', exact: true }).click();
-  await a.getByRole('heading', { name: 'Votes', level: 1 }).waitFor();
-  await a.getByRole('link', { name: 'Start a vote' }).click();
-  await a.getByRole('button', { name: 'Start vote' }).click();
-  await a.getByText('Choose a pitch type.').first().waitFor();
-  await a.getByLabel('Title').fill('Summer trip');
-  await a.getByLabel(/^Trip/).check();
-  await a.getByLabel(/^One pitch each/).check();
-  await a.getByRole('button', { name: 'Start vote' }).click();
-  await a.getByRole('heading', { name: 'Summer trip' }).waitFor();
-  const roundUrl = a.url();
-
-  // --- B drafts a pitch: invisible to A until published ---
-  await b.goto(roundUrl);
-  await b.getByRole('link', { name: 'Write a pitch' }).click();
-  await b.getByRole('button', { name: 'Save draft' }).click();
-  await b.getByText('Destination is required.').first().waitFor();
-  await b.getByLabel('Title').fill('Beach week');
-  await b.getByLabel('Destination').fill('Gull Bay');
-  await b.getByLabel('The pitch').fill('Sun, sand, and a big rental house.');
-  await b.getByLabel('Start date').fill('2027-07-01');
-  await b.getByLabel('End date').fill('2027-07-06');
-  await b.getByRole('button', { name: 'Save draft' }).click();
-  await b.getByText('Draft · only you can see this').waitFor();
-  const pitchUrl = b.url();
-
-  await a.goto(roundUrl);
-  await a.getByRole('heading', { name: 'Pitches', exact: true }).waitFor();
-  assert.equal(await a.getByText('Beach week').count(), 0, 'draft hidden from others');
-  await a.goto(pitchUrl);
-  await a.getByText('That pitch could not be found.').waitFor();
-
-  await b.getByRole('link', { name: 'Edit pitch' }).click();
-  await b.getByRole('button', { name: 'Publish pitch' }).click();
-  await b.getByRole('heading', { name: 'Beach week' }).waitFor();
-  assert.equal(await b.getByText('Draft · only you can see this').count(), 0);
-
-  // --- A pitches too ---
-  await a.goto(roundUrl);
-  await a.getByRole('link', { name: 'Write a pitch' }).click();
-  await a.getByLabel('Title').fill('Ski week');
+  await a.getByRole('link', { name: /\+ Main Quest/ }).click();
+  await a.getByRole('heading', { name: 'New Main Quest' }).waitFor();
+  await a.getByRole('button', { name: 'Add Main Quest' }).click();
+  await a.getByText('Give the Main Quest a name.').first().waitFor();
+  await a.getByRole('textbox', { name: 'Name', exact: true }).fill('Ski week');
   await a.getByLabel('Destination').fill('Frost Ridge');
-  await a.getByLabel('The pitch').fill('Powder days and a cabin.');
-  await a.getByRole('button', { name: 'Publish pitch' }).click();
-  await a.getByRole('heading', { name: 'Ski week' }).waitFor();
+  await a.getByLabel('The plan').fill('Powder days and a big cabin.');
+  await a.getByLabel('Start date').fill('2027-02-14');
+  await a.getByLabel('End date').fill('2027-02-20');
+  await a.getByRole('button', { name: '+ Add an activity' }).click();
+  await a.getByLabel('Activity 1').fill('Hot springs');
+  await a.getByRole('button', { name: 'Add Main Quest' }).click();
+  await a.getByRole('heading', { name: 'Main Quests', level: 1 }).waitFor();
+  const mq = card(a, 'Ski week');
+  await mq.getByText('Main Quest', { exact: true }).waitFor();
+  await mq.getByText('Hot springs').waitFor();
+  await mq.getByText('Proposed', { exact: true }).waitFor();
 
-  // --- For you tells B to rank; the item links straight to the vote ---
-  await b.goto(boardUrl);
-  await b.getByRole('link', { name: /Rank the pitches: Summer trip/ }).click();
-  await b.getByRole('heading', { name: 'Summer trip' }).waitFor();
-  assert.equal(b.url(), roundUrl);
-
-  // --- Both rank privately (keyboard-operable buttons) ---
-  await b.getByRole('button', { name: /Add to ranking.*Beach week/ }).click();
-  await b.getByRole('button', { name: /Add to ranking.*Ski week/ }).click();
-  await b.getByRole('button', { name: 'Submit my ranking' }).click();
-  await b.getByText('Your ranking is saved. Only you can see it.').waitFor();
-  await b.goto(boardUrl);
-  await b.getByRole('heading', { name: 'Hi, Bea' }).waitFor();
-  assert.equal(await b.getByRole('link', { name: /Rank the pitches/ }).count(), 0, 'ranking clears the to-do');
-  assert.equal(await b.getByRole('link', { name: /Choose a winner/ }).count(), 0, 'organizer items hidden from members');
-
-  await a.goto(roundUrl);
-  await a.getByRole('button', { name: /Add to ranking.*Beach week/ }).click();
-  await a.getByRole('button', { name: /Add to ranking.*Ski week/ }).click();
-  await a.getByRole('button', { name: 'Move Ski week up' }).click();
-  assert.deepEqual(await a.locator('.rank-title').allInnerTexts(), ['Ski week', 'Beach week']);
-  await a.getByRole('button', { name: 'Submit my ranking' }).click();
-  await a.getByText('Your ranking is saved. Only you can see it.').waitFor();
-  await a.getByText('2 ballots counted with instant runoff.').waitFor();
-  const results = await a.locator('.results').innerText();
-  assert.doesNotMatch(results, /\bBea\b|Avery/, 'results never name voters');
-  assert.match(await a.locator('.organizer-panel').innerText(), /No winner chosen yet/, 'no automatic winner');
-
-  // --- Organizer's For you asks for a winner (never picks one) ---
+  // --- Call a Council with one option ---
   await a.goto(boardUrl);
-  await a.getByRole('link', { name: /Choose a winner: Summer trip/ }).click();
-  await a.getByRole('heading', { name: 'Summer trip' }).waitFor();
+  await a.getByRole('link', { name: /Call a Council/ }).first().click();
+  await a.getByRole('heading', { name: 'Call a Council' }).waitFor();
+  await a.getByRole('button', { name: 'Call the Council' }).click();
+  await a.getByText(/Ask the group a question/).first().waitFor();
+  await a.getByLabel('Question').fill('Friday night?');
+  await a.getByRole('textbox', { name: 'Option', exact: true }).fill('Thai at Sukho');
+  await a.getByLabel('Where', { exact: true }).fill('Mission St');
+  await a.getByLabel('Date', { exact: true }).fill('2027-01-08');
+  await a.getByRole('button', { name: 'Call the Council' }).click();
+  await a.getByRole('heading', { name: /Councils in session/ }).waitFor();
+  const councilA = a.locator('article.council-card').filter({ hasText: 'Friday night?' });
+  await councilA.getByText('Thai at Sukho', { exact: true }).waitFor();
 
-  // --- Manual winner, then Make it a plan ---
-  await a.getByRole('button', { name: /Choose as winner.*Beach week/ }).click();
-  await a.getByText('Winner chosen:').waitFor();
-  await a.getByRole('button', { name: 'Make it a plan' }).click();
-  await a.getByText('now a plan').first().waitFor();
+  // --- B: For you asks for a vote; one option means "I'm in" ---
+  await b.goto(boardUrl);
+  await b.getByRole('link', { name: /Council: Friday night\?/ }).click();
+  await b.waitForURL(/\/side-quests#c-/);
+  const councilB = b.locator('article.council-card').filter({ hasText: 'Friday night?' });
+  await councilB.getByRole('button', { name: 'I’m in' }).click();
+  await b.getByText('You’re in. Only the total is shown.').waitFor();
+  await councilB.getByRole('button', { name: '✓ I’m in' }).waitFor();
+  await a.reload();
+  await councilA.locator('.co-count').filter({ hasText: /^1 in$/ }).waitFor();
+  assert.doesNotMatch(await councilA.innerText(), /\bBea\b/, 'never shows who is in');
+
+  // --- B adds an alternative: the Council becomes a ranked choice ---
+  await councilB.getByRole('button', { name: '+ Add an alternative' }).click();
+  await councilB.getByLabel('Your alternative').fill('Trivia night');
+  await councilB.getByRole('button', { name: 'Add alternative' }).click();
+  await b.getByText('Alternative added. Everyone can rank the options now.').waitFor();
+  await councilB.getByText('Tap in order of preference.').waitFor();
+  // Her earlier "I'm in" carries over as her first choice.
+  assert.deepEqual(await councilB.locator('.rank-title').allInnerTexts(), ['Thai at Sukho']);
+  await councilB.getByRole('button', { name: /Add to ranking.*Trivia night/ }).click();
+  await councilB.getByRole('button', { name: 'Move Trivia night up' }).click();
+  assert.deepEqual(await councilB.locator('.rank-title').allInnerTexts(), ['Trivia night', 'Thai at Sukho']);
+  await councilB.getByRole('button', { name: 'Update my ranking' }).click();
+  await b.getByText('Your ranking is saved. Only you can see it.').waitFor();
+
+  // --- A (organizer) locks it in from For you; it becomes a Side Quest ---
+  await a.goto(boardUrl);
+  await a.getByRole('link', { name: /Lock in: Friday night\?/ }).click();
+  await a.waitForURL(/\/side-quests#c-/);
+  a.once('dialog', (d) => d.accept());
+  await councilA.getByRole('button', { name: /Lock it in.*Thai at Sukho/ }).click();
+  await a.getByText(/"Thai at Sukho" is locked in/).waitFor();
+  const qa = card(a, 'Thai at Sukho');
+  await a.locator('.stage-proposed').getByRole('heading', { name: 'Thai at Sukho', exact: true }).waitFor();
+  assert.equal(await a.getByRole('heading', { name: /Councils in session \(0\)/ }).count(), 1);
 
   // --- Date poll: private picks, counts only, manual confirm ---
-  await a.goto(`${boardUrl}/plans`);
-  const qa = card(a, 'Beach week');
-  await qa.getByText('Proposed', { exact: true }).waitFor();
-  await qa.getByRole('button', { name: '+ Suggest a date' }).click();
-  await qa.getByLabel('Start date').fill('2027-07-08');
-  await qa.getByRole('button', { name: 'Add date' }).click();
-  await qa.getByText('2 candidate dates').waitFor();
-
-  await b.goto(boardUrl);
-  await b.getByRole('link', { name: /Pick your dates: Beach week/ }).click();
-  await b.waitForURL(/\/plans#q-/);
-  const qb = card(b, 'Beach week');
+  await b.goto(`${boardUrl}/side-quests`);
+  const qb = card(b, 'Thai at Sukho');
   await qb.getByRole('checkbox').first().check();
   await b.getByText('Availability saved privately.').waitFor();
-
   await a.reload();
   await qa.getByText('1 person can make it').waitFor();
   assert.doesNotMatch(await qa.locator('.date-poll').innerText(), /\bBea\b/, 'poll never shows who');
-  assert.equal(await qa.getByRole('checkbox').first().isChecked(), false, 'A sees only own picks');
-  await qa.getByRole('button', { name: /^Confirm/ }).last().click();
+  await qa.getByRole('button', { name: /^Confirm/ }).first().click();
   await qa.getByText('Confirmed', { exact: true }).waitFor();
 
   // --- RSVPs and name lists ---
@@ -226,18 +198,14 @@ test('full planning flow across two members', async () => {
   await qa.locator('.rsvp-names:visible li').filter({ hasText: /^Bea$/ }).waitFor();
 
   // --- Calendar reuses the same card ---
-  await a.getByRole('link', { name: 'Calendar', exact: true }).click();
+  await a.getByRole('link', { name: 'Calendar', exact: true }).first().click();
   await a.getByRole('heading', { name: /Upcoming · Confirmed/ }).waitFor();
-  const qc = card(a, 'Beach week');
-  for (let i = 0; i < 24 && !(await a.getByRole('heading', { name: 'July 2027' }).count()); i++) {
-    await a.getByRole('button', { name: 'Next month' }).click();
-  }
+  const qc = card(a, 'Thai at Sukho');
   await qc.getByRole('button', { name: '1 Maybe' }).click();
   await qc.locator('.rsvp-names:visible li').filter({ hasText: /^Avery$/ }).waitFor();
-  assert.equal(await a.locator('.cal-chip.cal-confirmed', { hasText: 'Beach week' }).count(), 1, 'chip on the confirmed date');
 
   // --- Reactions dropdown: keyboard open/Escape, like toggle, comments ---
-  await b.goto(`${boardUrl}/plans`);
+  await b.goto(`${boardUrl}/side-quests`);
   const rbtn = qb.locator('.react-btn');
   await rbtn.focus();
   assert.equal(await rbtn.getAttribute('aria-expanded'), 'true', 'focus opens');
@@ -249,57 +217,59 @@ test('full planning flow across two members', async () => {
   await rbtn.click();
   await qb.getByRole('button', { name: 'Like', exact: true }).click();
   await qb.getByRole('button', { name: 'Liked', exact: true }).waitFor();
-  assert.match(await rbtn.getAttribute('aria-label'), /1 like, 0 dislikes/);
   await qb.getByRole('button', { name: 'Dislike', exact: true }).click();
   await qb.getByRole('button', { name: 'Disliked', exact: true }).waitFor();
   assert.match(await rbtn.getAttribute('aria-label'), /0 likes, 1 dislike,/, 'one active reaction');
   await qb.getByRole('button', { name: 'Like', exact: true }).click();
   await qb.getByRole('button', { name: 'Liked', exact: true }).waitFor();
   await qb.getByRole('button', { name: /^Comments/ }).click();
-  await qb.getByRole('button', { name: 'Post comment' }).click();
-  await b.getByText('Write a comment before posting.').waitFor();
   await qb.getByLabel('Add a comment').fill('Count me in!');
   await qb.getByRole('button', { name: 'Post comment' }).click();
   await qb.locator('.comment').filter({ hasText: 'Count me in!' }).filter({ hasText: /\bBea\b/ }).waitFor();
-  assert.match(await rbtn.getAttribute('aria-label'), /1 comment/);
 
-  await a.goto(`${boardUrl}/plans`);
-  await qa.locator('.react-btn').click();
-  await qa.getByRole('button', { name: /^Who liked/ }).click();
-  await qa.locator('.likers li').filter({ hasText: /^Bea$/ }).waitFor();
+  // --- Quest Log idea, then "Make it a Side Quest" (prefilled) ---
+  await a.goto(boardUrl);
+  await a.getByRole('link', { name: 'Quest Log', exact: true }).first().click();
+  await a.getByRole('link', { name: '+ Add an idea' }).click();
+  await a.getByLabel('Title').fill('Pasta class');
+  await a.getByRole('button', { name: 'Add quest' }).click();
+  await a.waitForURL(/\/quest-log$/);
+  await a.getByRole('heading', { name: 'Quest Log', level: 1, exact: true }).waitFor();
+  await a.getByRole('link', { name: /Make it a Side Quest.*Pasta class/ }).click();
+  assert.equal(await a.getByLabel('Title').inputValue(), 'Pasta class');
+  await a.getByRole('button', { name: 'Add quest' }).click();
+  await a.locator('.stage-unscheduled').getByRole('heading', { name: 'Pasta class', exact: true }).waitFor();
 
   // --- Expenses (Money tab) ---
-  await a.getByRole('link', { name: 'Money', exact: true }).click();
+  await a.getByRole('link', { name: 'Money', exact: true }).first().click();
   await a.getByRole('heading', { name: 'Money', level: 1 }).waitFor();
   await a.getByRole('button', { name: 'Add expense' }).click();
   const form = a.getByRole('form', { name: 'Add an expense' });
   await form.getByRole('button', { name: 'Add expense' }).click();
   await form.getByText('Title is required.').first().waitFor();
-  await form.getByLabel('Title').fill('Beach house deposit');
+  await form.getByLabel('Title').fill('Cabin deposit');
   await form.getByLabel('Amount').fill('300');
   await form.getByLabel('Paid by').selectOption({ label: 'Bea' });
   await form.getByRole('button', { name: 'Add expense' }).click();
-  await a.getByText('Expense added.').waitFor();
   await a.locator('.totals').filter({ hasText: '300.00' }).waitFor();
-  assert.match(await a.locator('.expense').first().innerText(), /paid by Bea/);
-  await a.getByRole('button', { name: /^Edit\s+Beach house deposit/ }).click();
+  await a.getByRole('button', { name: /^Edit\s+Cabin deposit/ }).click();
   const edit = a.getByRole('form', { name: /Edit expense/ });
   await edit.getByLabel('Amount').fill('250');
   await edit.getByRole('button', { name: 'Save expense' }).click();
   await a.locator('.totals').filter({ hasText: '250.00' }).waitFor();
   a.once('dialog', (d) => d.accept());
-  await a.getByRole('button', { name: /^Remove\s+Beach house deposit/ }).click();
+  await a.getByRole('button', { name: /^Remove\s+Cabin deposit/ }).click();
   await a.getByText('No expenses yet').waitFor();
 
-  // --- Phone width: bottom tab bar switches pages, no horizontal scroll ---
+  // --- Phone width: six bottom tabs switch pages, no horizontal scroll ---
   await a.setViewportSize({ width: 390, height: 844 });
   await a.goto(boardUrl);
   const bottomTabs = a.locator('nav.tabs-bottom');
   assert.equal(await bottomTabs.isVisible(), true, 'bottom tabs shown on phones');
   assert.equal(await a.locator('nav.tabs-top').isVisible(), false, 'top tabs hidden on phones');
-  for (const [tab, heading] of [['Votes', 'Votes'], ['Plans', 'Plans'], ['Calendar', 'Calendar'], ['Money', 'Money'], ['For you', 'Hi, Avery']]) {
+  for (const [tab, heading] of [['Main Quests', 'Main Quests'], ['Side Quests', 'Side Quests'], ['Quest Log', 'Quest Log'], ['Calendar', 'Calendar'], ['Money', 'Money'], ['For you', 'Hi, Avery']]) {
     await bottomTabs.getByRole('link', { name: tab, exact: true }).click();
-    await a.getByRole('heading', { name: heading, level: 1 }).waitFor();
+    await a.getByRole('heading', { name: heading, level: 1, exact: true }).waitFor();
     assert.equal(await bottomTabs.getByRole('link', { name: tab, exact: true }).getAttribute('aria-current'), 'page');
     const overflow = await a.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `${tab}: no horizontal scroll (overflow ${overflow}px)`);

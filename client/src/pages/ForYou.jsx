@@ -1,17 +1,14 @@
 import { Link, useOutletContext } from 'react-router-dom';
 import { useGroup } from '../components/GroupContext.jsx';
 import { Empty } from '../components/ui.jsx';
-import { MainQuestBanner } from '../components/BoardBits.jsx';
-import { computeForYou } from '../forYou.js';
+import { computeForYou, ORGANIZER_KINDS, questHref } from '../forYou.js';
 import { fmtRange, relTime } from '../format.js';
-import { Calendar, MapPin } from '../components/icons.jsx';
+import { Calendar, MapPin, Pin } from '../components/icons.jsx';
 
 const KIND_LABEL = {
-  rank: 'Vote', draft: 'Draft', 'pick-dates': 'Dates', rsvp: 'RSVP',
-  'choose-winner': 'Winner', 'make-plan': 'Plan', 'confirm-date': 'Dates',
+  council: 'Council', draft: 'Draft', 'pick-dates': 'Dates', rsvp: 'RSVP',
+  'lock-in': 'Lock in', 'make-quest': 'Side Quest', 'confirm-date': 'Dates',
 };
-
-const ORGANIZER_KINDS = new Set(['choose-winner', 'make-plan', 'confirm-date']);
 
 function NeedList({ items }) {
   return (
@@ -32,10 +29,30 @@ function NeedList({ items }) {
   );
 }
 
+/** The three ways to start something. Same buttons as on each tab. */
+export function CreateButtons({ g }) {
+  return (
+    <div className="create-row" role="group" aria-label="Start something new">
+      <Link className="create-btn create-main" to={`${g}/main/new`}>
+        <span className="create-title">+ Main Quest</span>
+        <span className="create-sub">The big, all-out trip</span>
+      </Link>
+      <Link className="create-btn create-side" to={`${g}/quests/new?kind=side`}>
+        <span className="create-title">+ Side Quest</span>
+        <span className="create-sub">An outing, added directly</span>
+      </Link>
+      <Link className="create-btn create-council" to={`${g}/councils/new`}>
+        <span className="create-title">+ Call a Council</span>
+        <span className="create-sub">Let the group vote on it</span>
+      </Link>
+    </div>
+  );
+}
+
 export default function ForYou() {
   const { board } = useOutletContext();
   const { groupId, me } = useGroup();
-  const { needs, comingUp, bigTrip } = computeForYou(board);
+  const { needs, comingUp, mainQuests } = computeForYou(board);
   const g = `/g/${groupId}`;
   const mine = needs.filter((n) => !ORGANIZER_KINDS.has(n.kind));
   const org = needs.filter((n) => ORGANIZER_KINDS.has(n.kind));
@@ -47,7 +64,30 @@ export default function ForYou() {
         <p className="section-sub">What needs you, and what’s coming up.</p>
       </header>
 
-      <MainQuestBanner quest={bigTrip} />
+      <CreateButtons g={g} />
+
+      {mainQuests.length > 0 && (
+        <section aria-labelledby="mq-h" className="main-strip">
+          <div className="section-head">
+            <h2 id="mq-h" className="eyebrow-h"><Pin /> Main Quests</h2>
+            <Link className="btn-link small" to={`${g}/main`}>All Main Quests</Link>
+          </div>
+          <ul className="main-strip-list">
+            {mainQuests.map((q) => (
+              <li key={q.id}>
+                <Link to={questHref(groupId, q)} className="main-chip">
+                  <span className="main-chip-title">{q.title}</span>
+                  <span className="main-chip-meta">
+                    {q.confirmed ? fmtRange(q.confirmed.start, q.confirmed.end) : 'Dates not confirmed yet'}
+                    {q.location && ` · ${q.location}`}
+                    {q.confirmed && ` · ${q.rsvp.going.length} going`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="foryou-grid">
         <section aria-labelledby="needs-h" className="board-section foryou-main">
@@ -60,13 +100,7 @@ export default function ForYou() {
             </>
           )}
           {needs.length === 0 && (
-            <Empty title="You’re all caught up">
-              <div className="quick-actions">
-                <Link className="btn btn-primary btn-sm" to={`${g}/rounds/new`}>Start a vote</Link>
-                <Link className="btn btn-secondary btn-sm" to={`${g}/quests/new?kind=side`}>Add a plan</Link>
-                <Link className="btn btn-ghost btn-sm" to={`${g}/members`}>Invite friends</Link>
-              </div>
-            </Empty>
+            <Empty title="You’re all caught up">Start something with the buttons above, or <Link to={`${g}/members`}>invite friends</Link>.</Empty>
           )}
         </section>
 
@@ -80,8 +114,8 @@ export default function ForYou() {
               <ul className="coming-up">
                 {comingUp.map((q) => (
                   <li key={q.id}>
-                    <Link to={`${g}/plans#q-${q.id}`} className="card upcoming">
-                      <span className="upcoming-title">{q.title}</span>
+                    <Link to={questHref(groupId, q)} className="card upcoming">
+                      <span className="upcoming-title">{q.isMain && <Pin />} {q.title}</span>
                       <span className="meta">
                         <span><Calendar /> {fmtRange(q.confirmed.start, q.confirmed.end)}</span>
                         {q.location && <span><MapPin /> {q.location}</span>}
@@ -91,7 +125,7 @@ export default function ForYou() {
                   </li>
                 ))}
               </ul>
-            ) : <Empty title="Nothing confirmed yet">Plans show up here once an organizer confirms a date.</Empty>}
+            ) : <Empty title="Nothing confirmed yet">Quests show up here once an organizer confirms a date.</Empty>}
           </section>
 
           <section aria-labelledby="recent-h" className="board-section">
